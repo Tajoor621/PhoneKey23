@@ -9,7 +9,7 @@ PhoneKey23 is a native Android WireGuard VPN client. It is free software: no ads
 - Android package: `com.phonekey.vpn`
 - In-app name: PhoneKey
 - Android minimum: API 24 (Android 7.0), target API 37 (Android 17)
-- Current version name: 1.2.0
+- Current source version: 1.2.1
 - Build: Kotlin, Jetpack Compose, JDK 17
 - Project page: [PhoneKey23](https://tajoor621.github.io/PhoneKey23/)
 - APK and source archive: [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases)
@@ -22,20 +22,20 @@ PhoneKey23 is a native Android WireGuard VPN client. It is free software: no ads
 | Xray / V2Ray | Not implemented. Import and connect are rejected rather than reported as a connection. |
 | SSTP | Not implemented. Import and connect are rejected rather than reported as a connection. |
 
-Documentation hosts (`example.com`, `.invalid`, `.test`, and the documentation IP ranges) are rejected. PhoneKey23 does not provide a VPN server, subscription, account, or hosted endpoint.
+Documentation hosts (`example.com`, `.invalid`, `.test`) and IPv4/IPv6 documentation addresses are rejected in every peer. PhoneKey23 does not provide a VPN server, subscription, account, or hosted endpoint.
 
 ## What the Android app does
 
 - Foreground `VpnService` (`PhoneKeyVpnService`) driven by WireGuard `GoBackend`.
 - Profile import from a `.conf` file, a QR code, or a manual form. Edit, select, delete, show a QR, and export or import a JSON profile list.
 - QR codes and JSON exports include private keys. Treat them as secrets.
-- Session time, upload and download rates, and byte totals while a handshake is up.
+- Session time, upload and download rates, and byte totals after a confirmed handshake. Cancel a pending connection from the home screen or notification. A missing or disabled peer keepalive with a configured endpoint is set to 15 seconds in the runtime connection copy so idle clients can initiate a handshake; saved configs and exports are unchanged.
 - Notification actions, a Quick Settings tile, and optional auto-connect on launch or after boot (boot connect only if VPN permission was already granted).
-- Split tunneling by Android package: selected apps bypass the tunnel, or only selected apps use it.
+- Split tunneling by Android package: selected apps bypass the tunnel, or only selected apps use it. Include-only mode requires at least one installed and visible app. Settings apply on the next connect.
 - Profile text sealed with AES-GCM. The key is held in Android Keystore and is not stored in the profile file. Backup and device transfer are disabled.
 - An in-app kill switch that retries a dropped session and can hold a non-forwarding interface only while the app process is alive.
 
-The in-app kill switch is not reboot-safe and not force-stop-safe. For a persistent block, set PhoneKey as Android **Always-on VPN** and enable **Block connections without VPN** in system VPN settings.
+The in-app kill switch is best-effort: traffic may escape during tunnel replacement. It is not reboot-safe or force-stop-safe. For a persistent block, set PhoneKey as Android **Always-on VPN** and enable **Block connections without VPN** in system VPN settings.
 
 Camera permission is requested only when the QR scanner is opened.
 
@@ -43,9 +43,9 @@ Technical layout, permissions, and the kill-switch limit are also written in [ph
 
 ## Download and install
 
-1. Open [release 1.2.0](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0).
-2. Download `app-debug.apk`. It is a debug-signed test build of version 1.2.0, `minSdk` 24, and it installs on Android 7.0 through Android 17. It is not the signed production file. A signed `PhoneKey23-release.apk` is published only when the release signing secrets are present.
-3. This file will not install over the [v1.0.2](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2) debug build when the certificates differ. Export profiles before uninstalling. Keystore-encrypted data can become unrecoverable.
+1. Open [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases). Choose the newest successful 1.2.1 (or newer) QA prerelease named `debug-v…`, or use the existing [release 1.2.0](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0).
+2. Download `app-debug.apk`. It is a debug-signed test build, `minSdk` 24, for Android 7.0 through Android 17. The [Android CI runs](https://github.com/Tajoor621/PhoneKey23/actions/workflows/android.yml) also provide the debug artifact; pick a passing run. It is not the signed production file. A signed `PhoneKey23-release.apk` is published only when the release signing secrets are present.
+3. An APK with a different signing certificate will not install over the [v1.0.2](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2) debug build when the certificates differ. Export profiles before uninstalling. Keystore-encrypted data can become unrecoverable.
 4. Open PhoneKey, import a valid WireGuard `.conf` or scan its QR code, approve the VPN permission, and connect. “Connected” means a peer handshake was confirmed. If none arrives within 25 seconds, the app stays disconnected.
 
 ## Build Android locally
@@ -59,7 +59,7 @@ cd phonekey
 ./gradlew :app:assembleDebug
 ```
 
-GitHub Actions runs core unit tests, web typecheck/tests/build, and Android unit tests before uploading the debug APK artifact. Instrumented Compose UI tests run on an emulator matrix (API 24, 26, 31, 34, 36, and 37). A version tag (`v*`) publishes a **signed release APK only after** the core, web, emulator, and debug jobs pass and every signing secret is present. The release job calls `apksigner` from build-tools 36.0.0 and fails if verification or the 16 KB library check fails. If a signing secret is missing, the release job fails closed. A debug APK is not substituted as that production asset.
+GitHub Actions runs core unit tests, web typecheck/tests/build, and Android unit tests before uploading the debug APK artifact. Instrumented Compose UI tests run on an emulator matrix (API 24, 26, 31, 34, 36, and 37). A version tag (`v*`) publishes a **signed release APK only after** the core, web, emulator, and debug jobs pass and every signing secret is present. Successful main-branch CI publishes a commit-specific, explicitly debug-signed QA prerelease without changing the latest stable release. The production release job calls `apksigner` from build-tools 37.0.0 and fails if verification or the 16 KB library check fails. If a signing secret is missing, the release job fails closed. A debug APK is not substituted as that production asset. Debug prereleases can have different certificates across builds; export profiles securely before a reinstall.
 
 Required GitHub Actions secrets for signed releases:
 

@@ -35,7 +35,7 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var latest: Session = Session()
     private var boundGeneration = 0
-    private var blackhole: ParcelFileDescriptor? = null
+    @Volatile private var blackhole: ParcelFileDescriptor? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -55,15 +55,16 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val token = intent?.getIntExtra(EXTRA_GENERATION, NO_TOKEN) ?: NO_TOKEN
         val startedByUs = token != NO_TOKEN && token == liveGeneration
+        if (token != NO_TOKEN && !startedByUs) {
+            startForegroundCompat(buildNotification(latest))
+            // An older start intent must not stop a newer, valid VPN service.
+            if (boundGeneration != liveGeneration) stopQuietly()
+            return START_NOT_STICKY
+        }
         if (token != NO_TOKEN) {
             boundGeneration = token
         } else if (boundGeneration == 0) {
             boundGeneration = liveGeneration
-        }
-        if (token != NO_TOKEN && boundGeneration != liveGeneration) {
-            startForegroundCompat(buildNotification(latest))
-            stopQuietly()
-            return START_NOT_STICKY
         }
         // Parent completes GoBackend's service future. Its Always-on check looks for a
         // component whose package is not ours. The system starts Always-on with our
@@ -81,6 +82,7 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
     }
 
     override fun onRevoke() {
+        restartOnDestroy = false
         (application as PhoneKeyApp).container.vpnRepository.onVpnRevoked()
         super.onRevoke()
     }
@@ -118,6 +120,7 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
     }
 
     /** Holds a tunnel that routes everything and forwards nothing. Replaces any WireGuard fd. */
+    @Synchronized
     fun engageBlackhole(): Boolean {
         releaseBlackhole()
         if (establishBlackhole(includeIpV6 = true)) return true
@@ -144,6 +147,7 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
         }
     }
 
+    @Synchronized
     fun releaseBlackhole() {
         blackhole?.close()
         blackhole = null
@@ -317,6 +321,7 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
         }
 
         fun requestStop() {
+            restartOnDestroy = false
             liveGeneration = generation.incrementAndGet()
             instance?.releaseBlackhole()
             instance?.stopIfStale()

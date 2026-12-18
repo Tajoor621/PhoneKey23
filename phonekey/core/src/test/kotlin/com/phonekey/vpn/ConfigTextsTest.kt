@@ -120,6 +120,43 @@ class ConfigTextsTest {
     }
 
     @Test
+    fun idleClientGetsHandshakeKeepaliveWithoutChangingOriginalProfile() {
+        val raw = valid + "\n\n[Peer]\nPublicKey = HIgo9xNzJMWLKASShiTqIybxZ0U3wGLiUeJ1PKf8ykw=\n" +
+            "AllowedIPs = 10.0.1.0/24\nEndpoint = localhost:51820\nPersistentKeepalive = 42"
+        val prepared = ConfigTexts.withHandshakeKeepalive(raw)
+        assertEquals(1, Regex("PersistentKeepalive = 15").findAll(prepared).count())
+        assertTrue(prepared.contains("PersistentKeepalive = 42"))
+        assertTrue(!raw.contains("PersistentKeepalive = 15"))
+        assertTrue(ConfigTexts.withHandshakeKeepalive(valid + "\nPersistentKeepalive = 0 # off").contains("PersistentKeepalive = 15"))
+        assertTrue(!ConfigTexts.withHandshakeKeepalive(valid.substringBefore("Endpoint")).contains("PersistentKeepalive"))
+    }
+
+    @Test
+    fun validatesAllPeerEndpointsAndPreservesIpv6Names() {
+        assertTrue(ConfigTexts.import(valid.replace("51820", "99999")).isFailure)
+        assertTrue(ConfigTexts.import(valid.replace("wg.internal.lan:51820", "[2001:db8::1]:51820")).isFailure)
+        assertTrue(ConfigTexts.import(valid.replace("wg.internal.lan", "example.com.")).isFailure)
+        val multi = valid + "\n[Peer]\nPublicKey = HIgo9xNzJMWLKASShiTqIybxZ0U3wGLiUeJ1PKf8ykw=\n" +
+            "AllowedIPs = 10.0.1.0/24\nEndpoint = example.net:51820"
+        assertTrue(ConfigTexts.import(multi).isFailure)
+        val ipv6 = ConfigTexts.import(valid.replace("wg.internal.lan:51820", "[fd00::1]:51820")).getOrThrow()
+        assertEquals("fd00::1", ipv6.name)
+        assertTrue(ConfigTexts.tunnelName(ipv6.copy(name = "فون کلید")).matches(Regex("[a-z0-9]{1,15}")))
+    }
+
+    @Test
+    fun stripsIndentedApplicationFiltersAndRejectsInjectedLines() {
+        val raw = valid.replace("[Interface]", "[Interface]\n  ExcludedApplications = com.old\n  IncludedApplications = com.old")
+        val result = ConfigTexts.withApplicationFilter(raw, listOf("com.new"), true)
+        assertTrue(!result.contains("ExcludedApplications"))
+        assertTrue(!result.contains("com.old"))
+        assertTrue(result.contains("IncludedApplications = com.new"))
+        assertFailsWith<IllegalArgumentException> {
+            ConfigTexts.withApplicationFilter(valid, listOf("com.app\nDNS = 8.8.8.8"), true)
+        }
+    }
+
+    @Test
     fun applicationFilterReplacesTheOtherList() {
         val excluded = ConfigTexts.withApplicationFilter(valid, listOf("com.example.a"), includeOnly = false)
         assertTrue(excluded.contains("ExcludedApplications = com.example.a"))
@@ -172,6 +209,12 @@ class BundleCodecTest {
         assertFailsWith<IllegalArgumentException> {
             BundleCodec.import("{\"nope\":true}").getOrThrow()
         }
+    }
+
+    @Test
+    fun malformedBundleMembersDoNotThrow() {
+        assertTrue(BundleCodec.import("""{"phonekey": {}, "profiles": []}""").isFailure)
+        assertTrue(BundleCodec.import("""{"phonekey": 1, "profiles": [{"rawConfig":{}}]}""").isFailure)
     }
 
     @Test

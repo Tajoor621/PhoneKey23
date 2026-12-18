@@ -29,7 +29,7 @@ object ProtocolPolicy {
 
     fun isDocumentationEndpoint(endpoint: String?): Boolean {
         if (endpoint.isNullOrBlank()) return false
-        val host = hostOf(endpoint).lowercase()
+        val host = hostOf(endpoint).lowercase().removeSuffix(".")
         // localhost is a real test server, not an RFC 2606 documentation name.
         if (host == "example" ||
             host.endsWith(".example") || host.endsWith(".invalid") || host.endsWith(".test") ||
@@ -39,6 +39,7 @@ object ProtocolPolicy {
         ) {
             return true
         }
+        if (host == "2001:db8" || host.startsWith("2001:db8:") || host.startsWith("2001:0db8:")) return true
         val parts = host.split('.')
         if (parts.size != 4 || parts.any { it.toIntOrNull() !in 0..255 }) return false
         val a = parts.map { it.toInt() }

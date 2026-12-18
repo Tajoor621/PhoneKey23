@@ -2,6 +2,7 @@ package com.phonekey.vpn.ui
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.phonekey.vpn.PhoneKeyApp
@@ -9,6 +10,12 @@ import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.data.parser.WireGuardFields
 import com.phonekey.vpn.domain.model.AppSettings
 import com.phonekey.vpn.domain.model.ProtocolPolicy
+import com.phonekey.vpn.domain.model.TunnelStatus
+import com.wireguard.config.Config
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.phonekey.vpn.domain.model.VpnProfile
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +59,35 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun disconnect() = container.vpnRepository.disconnect()
 
+    private fun tunnelActive(): Boolean = session.value.let {
+        it.status == TunnelStatus.CONNECTED || it.status == TunnelStatus.CONNECTING || it.killSwitchHold
+    }
+
+    private fun canChangeActive(id: String? = null): Boolean {
+        if (!tunnelActive() || (id != null && session.value.profileId != id)) return true
+        bannerFlow.value = "Disconnect before changing the active profile."
+        return false
+    }
+
+    private fun savedSuccessfully(success: Boolean): Boolean {
+        if (!success) bannerFlow.value = container.profileRepository.error.value ?: "Could not save profiles."
+        return success
+    }
+
+    private fun validate(profile: VpnProfile): Boolean {
+        return try {
+            Config.parse(ByteArrayInputStream(
+                ConfigTexts.withApplicationFilter(profile.rawConfig, emptyList(), false).toByteArray(Charsets.UTF_8),
+            ))
+            true
+        } catch (_: Exception) {
+            bannerFlow.value = "WireGuard could not parse this profile. Check keys, addresses, DNS, endpoint, and options."
+            false
+        }
+    }
+
     fun select(id: String) {
+        if (!canChangeActive()) return
         viewModelScope.launch {
             val profile = container.profileRepository.find(id) ?: return@launch
             val blocked = ProtocolPolicy.connectBlockReason(profile)
@@ -65,8 +100,9 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun delete(id: String) {
+        if (!canChangeActive(id)) return
         viewModelScope.launch {
-            container.profileRepository.delete(id)
+            if (!savedSuccessfully(container.profileRepository.delete(id))) return@launch
             container.settingsRepository.update { prefs ->
                 if (prefs.selectedProfileId == id) prefs.copy(selectedProfileId = null) else prefs
             }
@@ -90,9 +126,25 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun exportBundle(): String = com.phonekey.vpn.data.parser.BundleCodec.export(container.profileRepository.profiles.value)
+    fun exportTo(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                container.profileRepository.awaitLoaded()
+                val json = com.phonekey.vpn.data.parser.BundleCodec.export(container.profileRepository.profiles.value)
+                withContext(Dispatchers.IO) {
+                    val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                        ?: error("Could not open export file.")
+                    stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                }
+                bannerFlow.value = "Profiles exported. The file contains private keys."
+            } catch (_: Exception) {
+                bannerFlow.value = "Could not export profiles."
+            }
+        }
+    }
 
     private suspend fun importBundle(text: String) {
+        container.profileRepository.awaitLoaded()
         val existing = container.profileRepository.profiles.value.mapNotNull { profile ->
             ConfigTexts.peerPublicKey(profile.rawConfig)
         }.toSet()
@@ -102,32 +154,44 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val report = result.getOrThrow()
-        report.profiles.forEach { container.profileRepository.upsert(it) }
-        val selectable = report.profiles.firstOrNull { ProtocolPolicy.connectBlockReason(it) == null }
-        if (selectable != null) {
+        val valid = report.profiles.filter { validate(it) }
+        if (valid.isNotEmpty() && !savedSuccessfully(container.profileRepository.upsertAll(valid))) return
+        val selectable = valid.firstOrNull { ProtocolPolicy.connectBlockReason(it) == null }
+        if (selectable != null && !tunnelActive()) {
             container.settingsRepository.update { it.copy(selectedProfileId = selectable.id) }
         }
-        bannerFlow.value = "Imported ${report.imported}, skipped ${report.skipped} already imported, failed ${report.failed}."
+        bannerFlow.value = "Imported ${valid.size}, skipped ${report.skipped} already imported, failed ${report.failed + report.profiles.size - valid.size}."
+        if (valid.isNotEmpty()) savedFlow.tryEmit(Unit)
     }
 
     fun importUri(uri: Uri) {
         viewModelScope.launch {
-            val text = try {
-                val resolver = getApplication<Application>().contentResolver
-                resolver.openInputStream(uri)?.use { input ->
-                    val bytes = input.readBytes()
-                    if (bytes.size > ConfigTexts.MAX_BYTES) {
-                        bannerFlow.value = "That file is larger than 1 MB."
-                        return@launch
+            try {
+                val (text, display) = withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    val name = runCatching {
+                        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
+                    }.getOrNull()?.substringBeforeLast('.')
+                    val input = resolver.openInputStream(uri) ?: error("Could not open the selected file.")
+                    val text = input.use {
+                        val out = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = it.read(buffer)
+                            if (count == -1) break
+                            require(out.size() + count <= ConfigTexts.MAX_BYTES) { "That file is larger than 1 MB." }
+                            out.write(buffer, 0, count)
+                        }
+                        out.toString(Charsets.UTF_8.name())
                     }
-                    bytes.toString(Charsets.UTF_8)
+                    text to name
                 }
+                importText(text, display)
             } catch (error: Exception) {
                 bannerFlow.value = error.message ?: "Could not read that file."
-                null
-            } ?: return@launch
-            val display = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')
-            importText(text, display)
+            }
         }
     }
 
@@ -140,6 +204,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveRaw(id: String?, name: String, raw: String) {
+        if (id != null && !canChangeActive(id)) return
         viewModelScope.launch {
             val imported = ConfigTexts.import(raw, name.ifBlank { null })
             imported.onFailure {
@@ -151,15 +216,16 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                 saveNew(parsed.copy(name = name.ifBlank { parsed.name }))
             } else {
                 val existing = container.profileRepository.find(id) ?: parsed
-                container.profileRepository.upsert(
+                if (!validate(parsed)) return@launch
+                if (!savedSuccessfully(container.profileRepository.upsert(
                     parsed.copy(
                         id = id,
                         name = name.ifBlank { parsed.name },
                         createdAt = existing.createdAt,
                         updatedAt = System.currentTimeMillis(),
                     ),
-                )
-                container.settingsRepository.update { it.copy(selectedProfileId = id) }
+                ))) return@launch
+                if (!tunnelActive()) container.settingsRepository.update { it.copy(selectedProfileId = id) }
                 bannerFlow.value = "Profile saved."
                 savedFlow.tryEmit(Unit)
             }
@@ -167,8 +233,8 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun saveNew(profile: VpnProfile) {
-        container.profileRepository.upsert(profile)
-        container.settingsRepository.update { it.copy(selectedProfileId = profile.id) }
+        if (!validate(profile) || !savedSuccessfully(container.profileRepository.upsert(profile))) return
+        if (!tunnelActive()) container.settingsRepository.update { it.copy(selectedProfileId = profile.id) }
         bannerFlow.value = "Saved ${profile.name}."
         savedFlow.tryEmit(Unit)
     }

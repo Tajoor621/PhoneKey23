@@ -1,6 +1,6 @@
 # PhoneKey23 for Android
 
-Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Version name 1.2.0. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
+Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Source version 1.2.1. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
 
 Project page, which does not itself connect a VPN: [https://tajoor621.github.io/PhoneKey23/](https://tajoor621.github.io/PhoneKey23/). The line on the repository is **Chaabi jo aapko Jorhy Apno sy** — the key that joins you with your own.
 
@@ -11,7 +11,7 @@ Project page, which does not itself connect a VPN: [https://tajoor621.github.io/
 - Foreground `VpnService` implemented by `PhoneKeyVpnService` and driven by WireGuard `GoBackend`.
 - WireGuard profile import from a `.conf` file, QR code, or manual form.
 - Profile editing, selection, deletion, QR display and JSON export/import.
-- Notification actions, Quick Settings tile and optional auto-connect behavior.
+- Notification actions, Quick Settings tile and optional auto-connect behavior. Connect attempts can be cancelled; permission prompts return to the connection flow.
 - Xray/V2Ray and SSTP are deliberately rejected because their tunnel engines are not implemented.
 
 ## Before connecting
@@ -22,11 +22,11 @@ Project page, which does not itself connect a VPN: [https://tajoor621.github.io/
 4. Approve the Android VPN permission dialog.
 5. Connect and verify a recent WireGuard handshake and traffic through the server.
 
-A profile can be imported without a server being reachable, but that does not mean a tunnel can connect. An endpoint that is a placeholder or documentation address is rejected.
+A profile can be imported without a server being reachable, but that does not mean a tunnel can connect. Placeholder/documentation endpoints are rejected for every peer. Native WireGuard parsing is checked before saving. The runtime adds a 15-second keepalive to peers with endpoints that omit or disable keepalive; saved configs are unchanged. Established tunnels can roam and do not reconnect merely because a network callback occurs. The last handshake and statistics are monitored for genuine drops.
 
 ## Kill switch
 
-The in-app setting retries a dropped WireGuard session and can hold a no-forwarding VPN interface while the app process remains alive. This is not a reboot-safe or force-stop-safe kill switch. For a persistent system-level block, set PhoneKey23 as **Always-on VPN** and enable **Block connections without VPN** in Android system VPN settings.
+The in-app setting retries a dropped WireGuard session and can hold a no-forwarding VPN interface while the app process remains alive. This is best-effort and can have gaps during tunnel replacement. It is not a reboot-safe or force-stop-safe kill switch. For a persistent system-level block, set PhoneKey23 as **Always-on VPN** and enable **Block connections without VPN** in Android system VPN settings.
 
 ## Key storage
 
@@ -34,7 +34,7 @@ Profile config text is sealed with AES-GCM using a key generated in Android Keys
 
 ## Split tunneling
 
-The app supports Android allowed/excluded application lists. Validate this behavior on a physical device with the actual profile and traffic; UI selection alone is not proof that packets are routed as intended.
+The app supports Android allowed/excluded application lists. Include-only mode requires at least one installed, visible application; reconnect to apply settings changes. Validate this behavior on a physical device with the actual profile and traffic; UI selection alone is not proof that packets are routed as intended.
 
 ## Permissions
 
@@ -75,14 +75,14 @@ A connected tunnel is a foreground service. Doze can still restrict a process th
 
 ## Signed GitHub Releases
 
-Version tags (`v*`) publish only after all required test/build jobs pass. The release workflow requires these GitHub Actions secrets:
+Passing main-branch CI publishes a debug-signed, commit-specific QA prerelease (tag `debug-v…`). Version tags (`v*`) publish only after all required test/build jobs pass. The release workflow requires these GitHub Actions secrets:
 
 - `KEYSTORE_BASE64`
 - `KEYSTORE_PASSWORD`
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-It creates a signed `PhoneKey23-release.apk`, a source archive and `SHA256SUMS.txt`. A release tag fails closed if signing secrets are missing; a debug APK is never substituted as a production release.
+It creates a signed `PhoneKey23-release.apk`, a source archive and `SHA256SUMS.txt`. A production release tag fails closed if signing secrets are missing; a debug APK is never substituted as a production release.
 
 Keep the signing keystore and passwords private and backed up securely. Do not commit them to the repository.
 

@@ -29,7 +29,8 @@ class AppOnBootReceiver : BroadcastReceiver() {
         app.container.appScope.launch {
             try {
                 val settings = app.container.settingsRepository.snapshot()
-                if (!settings.autoConnectOnBoot) return@launch
+                if (!settings.autoConnectOnBoot || settings.selectedProfileId == null) return@launch
+                if (app.container.profileRepository.find(settings.selectedProfileId) == null) return@launch
                 if (VpnService.prepare(app) != null) return@launch
                 try {
                     val token = PhoneKeyVpnService.armStart()

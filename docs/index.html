@@ -96,7 +96,7 @@
             <p>It is a project and download page. Nothing here can change your IP address, route traffic, or start Android’s VPN service. A tunnel starts only in the installed app, after you import a real WireGuard profile and approve the system VPN prompt. PhoneKey23 does not ship a server.</p>
           </aside>
           <div class="actions">
-            <a class="button" href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk">Download the APK</a>
+            <a class="button" href="https://github.com/Tajoor621/PhoneKey23/releases">Download the APK</a>
             <a class="button secondary" href="https://github.com/Tajoor621/PhoneKey23">View the source</a>
           </div>
         </div>
@@ -139,10 +139,10 @@
           <p>The app is the client. The server is yours. Without a working WireGuard endpoint and a valid peer, PhoneKey23 has nothing to connect to.</p>
         </div>
         <ol class="steps">
-          <li><b>01</b><div><strong>Install the Android APK.</strong> <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0">Release 1.2.0</a> attaches <a href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"><code>app-debug.apk</code></a>, a debug-signed test build for Android 7.0 through Android 17. It is not a Play Store package and it is not the signed production file. A signed <code>PhoneKey23-release.apk</code> is published only when the release signing secrets are configured. The older <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2">v1.0.2</a> file needs Android 8.0 and uses a different debug certificate, so it will not update in place.</div></li>
+          <li><b>01</b><div><strong>Install the Android APK.</strong> Find the newest passing <a href="https://github.com/Tajoor621/PhoneKey23/releases">debug QA prerelease</a> (1.2.1 or newer), or use the existing <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0">Release 1.2.0</a> attaches <a href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"><code>app-debug.apk</code></a>, a debug-signed test build for Android 7.0 through Android 17. It is not a Play Store package and it is not the signed production file. A signed <code>PhoneKey23-release.apk</code> is published only when the release signing secrets are configured. The older <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2">v1.0.2</a> file needs Android 8.0 and uses a different debug certificate, so it will not update in place.</div></li>
           <li><b>02</b><div><strong>Bring a real WireGuard profile.</strong> Get a <code>.conf</code> from your own server or from a provider that gives you WireGuard, not from this project. Placeholder hosts such as <code>example.com</code> and documentation addresses are rejected.</div></li>
           <li><b>03</b><div><strong>Import it on the phone.</strong> Use the file picker, scan the profile QR code, or type the keys into the form. Then pick that profile.</div></li>
-          <li><b>04</b><div><strong>Approve Android’s VPN prompt and connect.</strong> The app reports connected only after a WireGuard peer handshake. If none arrives within 25 seconds, it stays disconnected and tells you to check the endpoint, keys, UDP port, and server.</div></li>
+          <li><b>04</b><div><strong>Approve Android’s VPN prompt and connect.</strong> The app reports connected only after a WireGuard peer handshake. If none arrives within 25 seconds, it stays disconnected and tells you to check the endpoint, keys, UDP port, and server. Tap the power control to cancel the attempt.</div></li>
         </ol>
         <fieldset class="checks">
           <legend>Checklist on this browser</legend>
@@ -240,8 +240,8 @@
         </div>
         <ul class="limits">
           <li class="limit">
-            <h3>1.2.0 is debug-signed</h3>
-            <p>The file on that release is <code>app-debug.apk</code>. It is not <code>PhoneKey23-release.apk</code>. A later signed file uses a different certificate unless both were built with the same keystore. Android will refuse that update, including an update over the v1.0.2 debug build. Uninstalling, or clearing app data, can make Keystore-encrypted profiles unrecoverable. Export a copy to a place you control first.</p>
+            <h3>Keep a backup before installing any test build</h3>
+            <p>The 1.2.0 release and the newer QA prereleases contain <code>app-debug.apk</code>, a debug-signed test build. Different QA builds can use different certificates. It is not <code>PhoneKey23-release.apk</code>. A later signed file uses a different certificate unless both were built with the same keystore. Android will refuse that update, including an update over the v1.0.2 debug build. Uninstalling, or clearing app data, can make Keystore-encrypted profiles unrecoverable. Export a copy to a place you control first.</p>
           </li>
           <li class="limit">
             <h3>Permissions, and why they exist</h3>
@@ -249,7 +249,7 @@
           </li>
           <li class="limit">
             <h3>Build it yourself</h3>
-            <p>The Android project is in <code>phonekey/</code>. It uses JDK 17, Kotlin, and Jetpack Compose, with <code>minSdk</code> 24 and <code>targetSdk</code> 37. Open that directory in Android Studio, or run the Gradle tasks in the <a href="https://github.com/Tajoor621/PhoneKey23/blob/main/README.md">README</a>. CI runs core tests, the web checks, Android unit tests, and emulator UI tests. A version tag publishes a signed release APK only after those jobs pass and the signing secrets are present.</p>
+            <p>The Android project is in <code>phonekey/</code>. It uses JDK 17, Kotlin, and Jetpack Compose, with <code>minSdk</code> 24 and <code>targetSdk</code> 37. Open that directory in Android Studio, or run the Gradle tasks in the <a href="https://github.com/Tajoor621/PhoneKey23/blob/main/README.md">README</a>. CI runs core tests, the web checks, Android unit tests, and emulator UI tests. Passing main builds publish a debug QA prerelease; a version tag publishes a signed release APK only after those jobs pass and the signing secrets are present.</p>
           </li>
           <li class="limit">
             <h3>Source archive</h3>
@@ -298,11 +298,11 @@
           </details>
           <details>
             <summary>Is the in-app kill switch a system block?</summary>
-            <p>No. It retries a dropped WireGuard session and can hold a non-forwarding interface only while the app process is alive. Android’s Always-on VPN setting, with “Block connections without VPN”, is the persistent control.</p>
+            <p>No. It retries a dropped WireGuard session and can hold a non-forwarding interface only while the app process is alive; this best-effort block can have gaps during tunnel replacement. Android’s Always-on VPN setting, with “Block connections without VPN”, is the persistent control.</p>
           </details>
           <details>
             <summary>Which Android versions are supported?</summary>
-            <p>Version 1.2.0 runs on Android 7.0 (API 24) through Android 17 (API 37). The WireGuard library cannot install on anything older than Android 7.0. The test APK on release 1.2.0 is that build. It is debug-signed. The older v1.0.2 file needs Android 8.0. The package id is <code>com.phonekey.vpn</code>. The installed app opens from <code>phonekey://activate</code> only. This site is not a verified Android App Link.</p>
+            <p>Source version 1.2.1 and the existing 1.2.0 build target Android 7.0 (API 24) through Android 17 (API 37). The WireGuard library cannot install on anything older than Android 7.0. The test APK on release 1.2.0 is that build. It is debug-signed. The older v1.0.2 file needs Android 8.0. The package id is <code>com.phonekey.vpn</code>. The installed app opens from <code>phonekey://activate</code> only. This site is not a verified Android App Link.</p>
           </details>
         </div>
       </div>

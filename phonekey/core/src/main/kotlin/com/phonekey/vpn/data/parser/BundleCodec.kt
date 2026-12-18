@@ -36,7 +36,7 @@ object BundleCodec {
         } catch (_: Exception) {
             return Result.failure(IllegalArgumentException("That file is not a PhoneKey profile export."))
         }
-        if (root.get("phonekey")?.asInt != 1 || !root.has("profiles")) {
+        if (runCatching { root.get("phonekey")?.asInt }.getOrNull() != 1 || !root.has("profiles")) {
             return Result.failure(IllegalArgumentException("That file is not a PhoneKey profile export."))
         }
         val array = try {
@@ -54,8 +54,8 @@ object BundleCodec {
                 return@forEach
             }
             val obj = element.asJsonObject
-            val raw = obj.get("rawConfig")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-            val suggested = obj.get("name")?.takeIf { !it.isJsonNull }?.asString
+            val raw = obj.get("rawConfig")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString.orEmpty()
+            val suggested = obj.get("name")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
             val parsed = ConfigTexts.import(raw, suggested)
             parsed.onSuccess { profile ->
                 val key = ConfigTexts.peerPublicKey(profile.rawConfig)

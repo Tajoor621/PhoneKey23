@@ -38,8 +38,9 @@ object ProfileDocuments {
         val preserved = mutableListOf<JsonObject>()
         root.asJsonArray.forEach { element ->
             if (!element.isJsonObject) {
-                broken += BrokenProfile(id = "unknown", name = "Unreadable profile")
-                return@forEach
+                // A non-object cannot be preserved in the object list. Refuse
+                // to rewrite the entire document rather than drop that entry.
+                return unreadable()
             }
             val obj = element.asJsonObject
             val id = stringField(obj, "id") ?: "unknown"
@@ -48,7 +49,9 @@ object ProfileDocuments {
                 val stored = obj.get("rawConfig")?.asString
                     ?: throw IllegalArgumentException("missing config")
                 val opened = sealer.open(stored)
+                require(id != "unknown" && stringField(obj, "name") != null)
                 val profile = gson.fromJson(obj, VpnProfile::class.java).copy(rawConfig = opened)
+                require(profile.protocol in com.phonekey.vpn.domain.model.Protocol.entries)
                 profiles += profile
             } catch (_: Exception) {
                 broken += BrokenProfile(id = id, name = name)

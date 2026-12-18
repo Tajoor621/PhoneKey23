@@ -1,6 +1,11 @@
 package com.phonekey.vpn.service
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import com.phonekey.vpn.data.parser.ConfigTexts
+import com.phonekey.vpn.domain.model.ProtocolPolicy
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.VpnService
@@ -34,14 +39,15 @@ class QuickTileService : TileService() {
                 .collect { (session, selectedId) ->
                     val tile = qsTile ?: return@collect
                     tile.state = when {
-                        selectedId == null -> Tile.STATE_UNAVAILABLE
                         session.status == TunnelStatus.CONNECTED ||
-                            session.status == TunnelStatus.CONNECTING -> Tile.STATE_ACTIVE
+                            session.status == TunnelStatus.CONNECTING || session.killSwitchHold -> Tile.STATE_ACTIVE
+                        selectedId == null -> Tile.STATE_INACTIVE
                         else -> Tile.STATE_INACTIVE
                     }
                     tile.label = "PhoneKey"
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         tile.subtitle = when {
+                            session.killSwitchHold -> "Blocking"
                             selectedId == null -> "No profile"
                             session.status == TunnelStatus.CONNECTED -> session.profileName ?: "Connected"
                             session.status == TunnelStatus.CONNECTING -> "Connecting"
@@ -63,8 +69,8 @@ class QuickTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val app = application as PhoneKeyApp
-        val status = app.container.vpnRepository.session.value.status
-        if (status == TunnelStatus.CONNECTED || status == TunnelStatus.CONNECTING) {
+        val session = app.container.vpnRepository.session.value
+        if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.killSwitchHold) {
             app.container.vpnRepository.disconnect()
             return
         }
@@ -75,10 +81,21 @@ class QuickTileService : TileService() {
                 openApp()
                 return@launch
             }
-            val prepare = VpnService.prepare(this@QuickTileService)
-            if (prepare != null) {
-                prepare.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                collapse(prepare)
+            val profile = app.container.profileRepository.find(selected)
+            if (profile == null) {
+                openApp()
+                return@launch
+            }
+            val needsLan = Build.VERSION.SDK_INT >= 37 &&
+                ConfigTexts.endpoints(profile.rawConfig).any { ProtocolPolicy.needsLocalNetwork(it) } &&
+                ContextCompat.checkSelfPermission(this@QuickTileService, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+                PackageManager.PERMISSION_GRANTED
+            if (VpnService.prepare(this@QuickTileService) != null || needsLan) {
+                // The activity owns the result callback, so granting consent
+                // immediately starts the selected tunnel (not just permission).
+                collapse(Intent(this@QuickTileService, MainActivity::class.java)
+                    .setAction(PhoneKeyVpnService.ACTION_CONNECT)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 return@launch
             }
             app.container.vpnRepository.connectSelected()

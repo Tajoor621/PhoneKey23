@@ -14,6 +14,7 @@ import java.io.File
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ProfileRepositoryTest {
@@ -63,12 +64,28 @@ class ProfileRepositoryTest {
         repo.awaitLoaded()
         assertTrue(repo.profiles.value.isEmpty())
         assertTrue(repo.error.value?.contains("not overwritten") == true)
-        repo.upsert(
+        assertFalse(repo.upsert(
             VpnProfile(name = "New", protocol = Protocol.WIREGUARD, rawConfig = SAMPLE),
-        )
+        ))
         assertEquals("not json at all", file.readText())
         assertTrue(repo.error.value?.contains("not overwritten") == true)
     }
+    @Test
+    fun failedEncryptionNeverPublishesUnsavedProfile() = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("phonekey-profiles-write").toFile()
+        val file = File(dir, "profiles.json").apply { writeText("[]") }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val repo = ProfileRepository(file, scope, object : ProfileSealer {
+            override fun open(stored: String) = stored
+            override fun seal(plain: String): String = error("simulated encryption failure")
+        })
+        repo.awaitLoaded()
+        assertFalse(repo.upsert(VpnProfile(name = "Unsaved", protocol = Protocol.WIREGUARD, rawConfig = SAMPLE)))
+        assertTrue(repo.profiles.value.isEmpty())
+        assertEquals("[]", file.readText())
+        assertTrue(repo.error.value?.contains("Could not save") == true)
+    }
+
 }
 
 private class FakeSealer : ProfileSealer {

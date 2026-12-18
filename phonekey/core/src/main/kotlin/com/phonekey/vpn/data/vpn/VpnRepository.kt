@@ -1,5 +1,6 @@
 package com.phonekey.vpn.data.vpn
 
+import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.domain.ProfileSource
 import com.phonekey.vpn.domain.SettingsSource
 import com.phonekey.vpn.domain.TunnelLimits
@@ -8,6 +9,7 @@ import com.phonekey.vpn.domain.engine.EndpointProber
 import com.phonekey.vpn.domain.engine.EngineOptions
 import com.phonekey.vpn.domain.engine.TunnelRuntime
 import com.phonekey.vpn.domain.engine.VpnEngine
+import com.phonekey.vpn.domain.engine.WakeHandle
 import com.phonekey.vpn.domain.model.Protocol
 import com.phonekey.vpn.domain.model.ProtocolPolicy
 import com.phonekey.vpn.domain.model.Session
@@ -16,29 +18,27 @@ import com.phonekey.vpn.domain.model.VpnProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * See [TunnelMachine] for states and transitions.
- *
- * Wake lock: [TunnelRuntime.acquireConnectWakeLock] is held for the whole
- * connect attempt and released in a finally. The Android side acquires it for
- * [TunnelLimits.CONNECT_WAKE_MS] (60s), which is longer than the 25s handshake
- * wait, so a 24s handshake still holds the lock. A foreground service is not a
- * substitute for the first seconds before the service is up.
- *
- * DNS: [EndpointProber] runs outside [gate], with a 3s timeout. A slow lookup
- * never delays [connectAwait]. A failure is advisory only.
+ * One operation owns the native backend and service at a time. A stop request
+ * invalidates queued retries and interrupts the handshake wait immediately;
+ * the next operation cannot reuse the backend until cleanup has completed.
  */
 class VpnRepository(
     private val scope: CoroutineScope,
@@ -50,372 +50,288 @@ class VpnRepository(
 ) {
     private val gate = Mutex()
     private val machine = TunnelMachine()
-    private val stops = AtomicInteger()
+    private val stops = MutableStateFlow(0)
     private val _session = MutableStateFlow(Session())
     val session: StateFlow<Session> = _session.asStateFlow()
 
+    @Volatile private var publishedGeneration = 0
     private var activeEngine: VpnEngine? = null
     private var pollJob: Job? = null
-    private var networkJob: Job? = null
-    private var pendingAdvisory: String? = null
-    private var lastRx = 0L
-    private var lastTx = 0L
-    private var lastSampleAt = 0L
 
     fun connectSelected(serviceAlreadyUp: Boolean = false) {
-        scope.launch { connectAwait(profileId = null, serviceAlreadyUp = serviceAlreadyUp, expectedGeneration = null) }
+        val token = stops.value
+        scope.launch { connectAwait(null, serviceAlreadyUp, null, token) }
     }
 
     suspend fun connectSelectedAndAwait(serviceAlreadyUp: Boolean = false) {
-        connectAwait(profileId = null, serviceAlreadyUp = serviceAlreadyUp, expectedGeneration = null)
+        connectAwait(null, serviceAlreadyUp, null, stops.value)
     }
 
     fun disconnect() {
-        // Bump before the coroutine starts. A reconnect sleeping on another
-        // thread must see this when it wakes, or it opens a second tunnel.
-        stops.incrementAndGet()
-        scope.launch { disconnectAwait() }
+        stops.update { it + 1 }
+        scope.launch { stop(revoked = false) }
     }
 
     fun toggle() {
-        scope.launch {
-            val status = machine.session.status
-            if (status == TunnelStatus.CONNECTED || status == TunnelStatus.CONNECTING) {
-                disconnectAwait()
-            } else {
-                connectAwait(null, serviceAlreadyUp = false, expectedGeneration = null)
-            }
-        }
+        val current = session.value
+        if (current.status == TunnelStatus.CONNECTED ||
+            current.status == TunnelStatus.CONNECTING || current.killSwitchHold
+        ) disconnect() else connectSelected()
     }
 
-    fun onAlwaysOnTriggered() {
-        scope.launch {
-            val selected = settings.snapshot().selectedProfileId ?: return@launch
-            connectAwait(selected, serviceAlreadyUp = true, expectedGeneration = null)
-        }
-    }
+    fun onAlwaysOnTriggered() = connectSelected(serviceAlreadyUp = true)
 
     fun onVpnRevoked() {
-        stops.incrementAndGet()
-        scope.launch {
-            val engine = gate.withLock {
-                machine.onRevoked()
-                stopPolling()
-                val engine = activeEngine
-                activeEngine = null
-                publish()
-                engine
-            }
-            runCatching { engine?.disconnect() }
-            runtime.stopService()
-        }
+        stops.update { it + 1 }
+        scope.launch { stop(revoked = true) }
     }
 
     fun onTunnelDown(profileId: String) {
-        scope.launch { handleDown(profileId) }
+        val generation = publishedGeneration
+        val token = stops.value
+        scope.launch { handleDown(profileId, generation, token) }
     }
-
-    /**
-     * Underlying Wi-Fi or cellular changed. VPN networks must be filtered by the caller.
-     * WireGuard is given [TunnelLimits.NETWORK_HANDSHAKE_TIMEOUT_MS] to re-handshake.
-     * If it does not, reconnect with backoff. A fresh connect is not treated as a change.
-     */
-    fun onUnderlyingNetworkChanged() {
-        networkJob?.cancel()
-        networkJob = scope.launch {
-            sleeper(TunnelLimits.NETWORK_DEBOUNCE_MS)
-            val watched = gate.withLock {
-                val current = machine.session
-                if (current.status != TunnelStatus.CONNECTED) return@withLock null
-                val since = current.sinceEpochMs
-                if (since != null && runtime.now() - since < 8_000L) return@withLock null
-                val engine = activeEngine ?: return@withLock null
-                val id = current.profileId ?: return@withLock null
-                Watch(engine, engine.latestHandshakeEpochMillis(), id, machine.generation)
-            } ?: return@launch
-            val fresh = watched.engine.awaitHandshakeNewerThan(
-                watched.handshake,
-                TunnelLimits.NETWORK_HANDSHAKE_TIMEOUT_MS,
-            )
-            if (fresh) return@launch
-            val stillUp = gate.withLock {
-                machine.isCurrent(watched.generation) && machine.session.status == TunnelStatus.CONNECTED
-            }
-            if (stillUp) handleDown(watched.profileId)
-        }
-    }
-
-    private data class Watch(
-        val engine: VpnEngine,
-        val handshake: Long,
-        val profileId: String,
-        val generation: Int,
-    )
 
     private suspend fun connectAwait(
         profileId: String?,
         serviceAlreadyUp: Boolean,
         expectedGeneration: Int?,
+        stopToken: Int,
     ) {
-        val stopToken = stops.get()
-        val id = profileId ?: settings.snapshot().selectedProfileId
-        if (id == null) {
-            gate.withLock {
-                machine.failBeforeStart("Choose a profile first.")
-                publish()
-            }
-            return
-        }
-        val profile = profiles.find(id)
-        if (profile == null) {
-            gate.withLock {
-                machine.failBeforeStart("The selected profile is gone.")
-                publish()
-            }
-            return
-        }
-        val blocked = ProtocolPolicy.connectBlockReason(profile)
-        if (blocked != null) {
-            gate.withLock {
-                machine.failBeforeStart(blocked, profile)
-                publish()
-            }
-            return
-        }
-        if (profile.protocol == Protocol.WIREGUARD) launchProbe(profile)
-        val generation = gate.withLock {
-            if (stopped(stopToken)) return@withLock null
-            if (expectedGeneration != null && !machine.isCurrent(expectedGeneration)) return@withLock null
-            when (val begin = machine.beginConnect(profile, resetAttempts = expectedGeneration == null)) {
-                is TunnelMachine.Begin.AlreadyActive -> null
-                is TunnelMachine.Begin.Started -> begin.generation
-            }.also { started ->
-                if (started != null) {
-                    pendingAdvisory = null
-                    publish()
-                }
-            }
-        } ?: return
-        val wake = runtime.acquireConnectWakeLock()
-        var engine: VpnEngine? = null
+        // Do not queue a second Connect behind an in-flight user connect.
+        if (expectedGeneration == null && (session.value.status == TunnelStatus.CONNECTED ||
+                session.value.status == TunnelStatus.CONNECTING)) return
+        gate.lock()
+        var retry: TunnelMachine.Down? = null
         try {
-            if (!machine.isCurrent(generation)) return
-            val ready = if (serviceAlreadyUp) runtime.awaitServiceReady() else runtime.startServiceAndAwait()
-            if (!ready) {
-                throw IllegalStateException(
-                    if (serviceAlreadyUp) "Always-on VPN service was not ready." else "VPN service did not start.",
-                )
-            }
-            if (stopped(stopToken) || !machine.isCurrent(generation)) return
-            runtime.releaseBlackhole()
+            if (stopped(stopToken)) return
+            if (expectedGeneration != null && !machine.isCurrent(expectedGeneration)) return
+            if (machine.session.status == TunnelStatus.CONNECTED ||
+                machine.session.status == TunnelStatus.CONNECTING
+            ) return
+
             val prefs = settings.snapshot()
-            engine = runtime.engine(profile.protocol)
-            engine.connect(
-                profile,
-                EngineOptions(
-                    packages = if (prefs.splitTunnelEnabled) prefs.splitTunnelPackages else emptyList(),
-                    includeOnly = prefs.splitIncludeOnly,
-                ),
-            )
-            activeEngine = engine
-            gate.withLock {
-                if (machine.isCurrent(generation)) {
-                    machine.noteHandshakeWait()
-                    publish()
-                }
+            val id = profileId ?: prefs.selectedProfileId
+            val profile = id?.let { profiles.find(it) }
+            val blocked = when {
+                id == null -> "Choose a profile first."
+                profile == null -> "The selected profile is gone."
+                else -> ProtocolPolicy.connectBlockReason(profile)
+                    ?: if (prefs.splitTunnelEnabled && prefs.splitIncludeOnly &&
+                        prefs.splitTunnelPackages.none { it.isNotBlank() }
+                    ) "Select at least one app for include-only split tunneling." else null
             }
-            val ok = engine.awaitConnection(TunnelLimits.HANDSHAKE_TIMEOUT_MS)
-            if (stopped(stopToken) || !machine.isCurrent(generation)) {
-                runCatching { engine.disconnect() }
-                if (activeEngine === engine) activeEngine = null
+            if (blocked != null || profile == null) {
+                if (machine.session.killSwitchHold) {
+                    // Keep the existing block visible until an explicit Disconnect.
+                    return
+                }
+                machine.failBeforeStart(blocked ?: "Choose a profile first.", profile)
+                if (serviceAlreadyUp) runtime.stopService()
+                publish()
                 return
             }
-            if (!ok) {
-                throw IllegalStateException(
+            if (stopped(stopToken)) return
+            val begin = machine.beginConnect(profile, resetAttempts = expectedGeneration == null)
+                as? TunnelMachine.Begin.Started ?: return
+            val generation = begin.generation
+            publish()
+            if (profile.protocol == Protocol.WIREGUARD) launchProbe(profile, generation)
+
+            var wake: WakeHandle? = null
+            var engine: VpnEngine? = null
+            try {
+                wake = runtime.acquireConnectWakeLock()
+                val ready = if (serviceAlreadyUp) runtime.awaitServiceReady() else runtime.startServiceAndAwait()
+                if (stopped(stopToken)) return
+                if (!ready) throw IllegalStateException("VPN service did not start. Open PhoneKey and tap Connect.")
+                engine = runtime.engine(profile.protocol)
+                // Record before connect: native setup may partially succeed and throw.
+                activeEngine = engine
+                runtime.releaseBlackhole()
+                engine.connect(profile, EngineOptions(
+                    packages = if (prefs.splitTunnelEnabled) prefs.splitTunnelPackages else emptyList(),
+                    includeOnly = prefs.splitIncludeOnly,
+                ))
+                if (stopped(stopToken)) return
+                machine.noteHandshakeWait()
+                publish()
+                val ok = awaitHandshakeOrStop(engine, stopToken)
+                if (stopped(stopToken)) return
+                if (!ok) throw IllegalStateException(
                     "WireGuard started, but no peer handshake was confirmed within 25 seconds. " +
                         "Check the server endpoint, peer keys, UDP port, and server status.",
                 )
-            }
-            gate.withLock {
-                if (!machine.isCurrent(generation)) return@withLock
-                val host = pendingAdvisory
-                machine.markConnected(
-                    runtime.now(),
-                    host?.let { "Could not resolve $it yet. The tunnel is still up." },
-                )
+                machine.markConnected(runtime.now(), null)
                 publish()
-            }
-            if (machine.session.status == TunnelStatus.CONNECTED && activeEngine === engine) {
-                startPolling(engine)
+                startPolling(engine, profile.id, generation, ConfigTexts.handshakeStaleAfterMs(profile.rawConfig))
+            } catch (cancel: CancellationException) {
+                withContext(NonCancellable) {
+                    cleanUp(engine, restart = false)
+                    runtime.stopService()
+                    machine.disconnect()
+                    publish()
+                }
+                throw cancel
+            } catch (error: Exception) {
+                if (stopped(stopToken)) return
+                val recovery = expectedGeneration != null && prefs.killSwitch
+                retry = if (recovery) machine.onReconnectAttemptFailed(true, false) else null
+                if (retry == null) machine.fail(error.message ?: "Could not connect.")
+                cleanUp(engine, restart = recovery)
+                if (recovery && retry != null && !stopped(stopToken)) {
+                    val held = runtime.startServiceAndAwait() && runtime.holdBlackhole()
+                    machine.noteBlackhole(held, terminal = retry?.reconnect != true)
+                    if (!held && retry?.reconnect != true) runtime.stopService()
+                } else {
+                    runtime.stopService()
+                }
+                publish()
+            } finally {
+                wake?.release()
             }
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (error: Exception) {
-            val plan = gate.withLock {
-                if (!machine.isCurrent(generation)) return@withLock null
-                if (expectedGeneration != null) {
-                    val prefs = settings.snapshot()
-                    val next = machine.onReconnectAttemptFailed(prefs.killSwitch, false)
-                    if (next == null) machine.fail(error.message ?: "Could not connect.")
-                    publish()
-                    Recovery(next, prefs.killSwitch)
-                } else {
-                    machine.fail(error.message ?: "Could not connect.")
-                    publish()
-                    Recovery(null, false)
-                }
-            }
-            if (activeEngine === engine) activeEngine = null
-            val followup = plan?.next
-            // GoBackend.setState(DOWN) calls stopSelf(). Ask for a relaunch first when
-            // the tunnel should come back, so the service restarts itself before it dies.
-            if (plan?.killSwitch == true || followup?.reconnect == true) {
-                runCatching { engine?.prepareForRelaunch() }
-            }
-            runCatching { engine?.disconnect() }
-            if (plan?.killSwitch == true && followup != null && machine.isCurrent(generation)) {
-                val held = runtime.startServiceAndAwait() && runtime.holdBlackhole()
-                if (held) {
-                    gate.withLock {
-                        if (machine.isCurrent(generation)) {
-                            machine.noteBlackhole(true, terminal = followup?.reconnect != true)
-                            publish()
-                        }
-                    }
-                }
-            } else if (followup == null || !followup.reconnect) {
+        } catch (_: Exception) {
+            if (!stopped(stopToken) && machine.session.status != TunnelStatus.CONNECTED) {
+                machine.fail("Could not read settings or start the VPN. Check your profile and try again.")
+                cleanUp(activeEngine, restart = false)
                 runtime.stopService()
-            }
-            if (followup?.reconnect == true) {
-                val retryToken = stops.get()
-                sleeper(followup.delayMs)
-                if (stopped(retryToken)) return
-                connectAwait(followup.profileId, serviceAlreadyUp = false, expectedGeneration = followup.generation)
+                publish()
             }
         } finally {
-            wake.release()
+            gate.unlock()
+        }
+        retry?.takeIf { it.reconnect }?.let { retryAfter(it, stopToken) }
+    }
+
+    private suspend fun awaitHandshakeOrStop(engine: VpnEngine, token: Int): Boolean = coroutineScope {
+        val handshake = async { engine.awaitConnection(TunnelLimits.HANDSHAKE_TIMEOUT_MS) }
+        val stop = async { stops.first { it != token } }
+        try {
+            select {
+                handshake.onAwait { it }
+                stop.onAwait { false }
+            }
+        } finally {
+            handshake.cancel()
+            stop.cancel()
         }
     }
 
-    private fun launchProbe(profile: VpnProfile) {
-        val id = profile.id
-        val config = profile.rawConfig
+    private fun launchProbe(profile: VpnProfile, generation: Int) {
         scope.launch {
             val host = try {
-                withTimeoutOrNull(TunnelLimits.PROBE_TIMEOUT_MS) { probe.unresolvedHost(config) }
+                withTimeoutOrNull(TunnelLimits.PROBE_TIMEOUT_MS) { probe.unresolvedHost(profile.rawConfig) }
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (_: Exception) {
                 null
             }
             if (host.isNullOrBlank()) return@launch
             gate.withLock {
-                if (machine.session.profileId != id) return@withLock
-                pendingAdvisory = host
-                machine.noteAdvisory(id, host)
+                if (!machine.isCurrent(generation)) return@withLock
+                machine.noteAdvisory(profile.id, host)
                 publish()
             }
         }
     }
 
-    private data class Recovery(
-        val next: TunnelMachine.Down?,
-        val killSwitch: Boolean,
-    )
-
-    private data class Drop(
-        val decision: TunnelMachine.Down,
-        val engine: VpnEngine?,
-        val killSwitch: Boolean,
-    )
-
-    private suspend fun handleDown(profileId: String) {
-        val plan = gate.withLock {
+    private suspend fun handleDown(profileId: String, generation: Int, token: Int) {
+        val decision = gate.withLock {
+            if (stopped(token) || !machine.isCurrent(generation)) return@withLock null
             val prefs = settings.snapshot()
-            // Blackhole is applied after the WireGuard device is down. Establishing it
-            // first would be undone by GoBackend's stopSelf() inside setState(DOWN).
-            val decision = machine.onTunnelDown(profileId, prefs.killSwitch, false) ?: return@withLock null
+            val down = machine.onTunnelDown(profileId, prefs.killSwitch, false) ?: return@withLock null
             stopPolling()
-            val engine = activeEngine
-            activeEngine = null
             publish()
-            Drop(decision, engine, prefs.killSwitch)
-        } ?: return
-        if (plan.killSwitch || plan.decision.reconnect) {
-            runCatching { plan.engine?.prepareForRelaunch() }
-        }
-        runCatching { plan.engine?.disconnect() }
-        if (plan.killSwitch) {
-            val held = runtime.startServiceAndAwait() && runtime.holdBlackhole()
-            if (held) {
-                gate.withLock {
-                    if (machine.isCurrent(plan.decision.generation)) {
-                        machine.noteBlackhole(true, terminal = !plan.decision.reconnect)
-                        publish()
-                    }
-                }
-            } else if (!plan.decision.reconnect) {
+            cleanUp(activeEngine, restart = prefs.killSwitch)
+            if (prefs.killSwitch && !stopped(token)) {
+                val held = runtime.startServiceAndAwait() && runtime.holdBlackhole()
+                machine.noteBlackhole(held, terminal = !down.reconnect)
+                if (!held && !down.reconnect) runtime.stopService()
+            } else {
                 runtime.stopService()
             }
-        } else if (!plan.decision.reconnect) {
-            runtime.stopService()
-        }
-        if (!plan.decision.reconnect) return
-        val stopToken = stops.get()
-        sleeper(plan.decision.delayMs)
-        if (stopped(stopToken)) return
-        connectAwait(plan.decision.profileId, serviceAlreadyUp = false, expectedGeneration = plan.decision.generation)
+            publish()
+            down
+        } ?: return
+        if (decision.reconnect) retryAfter(decision, token)
     }
 
-    private fun stopped(token: Int): Boolean = stops.get() != token
+    private suspend fun retryAfter(decision: TunnelMachine.Down, token: Int) {
+        sleeper(decision.delayMs)
+        if (!stopped(token)) connectAwait(decision.profileId, false, decision.generation, token)
+    }
 
-    private suspend fun disconnectAwait() {
-        val engine = gate.withLock {
-            machine.disconnect()
-            stopPolling()
-            val engine = activeEngine
-            activeEngine = null
-            publish()
-            runtime.releaseBlackhole()
-            engine
-        }
+    private suspend fun cleanUp(engine: VpnEngine?, restart: Boolean) {
+        if (restart) runCatching { engine?.prepareForRelaunch() }
         runCatching { engine?.disconnect() }
-        runtime.stopService()
+        if (activeEngine === engine) activeEngine = null
+    }
+
+    private fun stopped(token: Int): Boolean = stops.value != token
+
+    private suspend fun stop(revoked: Boolean) {
+        gate.withLock {
+            stopPolling()
+            runtime.releaseBlackhole()
+            cleanUp(activeEngine, restart = false)
+            runtime.stopService()
+            if (revoked) machine.onRevoked() else machine.disconnect()
+            publish()
+        }
     }
 
     private fun publish() {
-        _session.value = machine.session
+        publishedGeneration = machine.generation
+        val previous = _session.value
+        val next = machine.session
+        _session.value = if (next.status == TunnelStatus.CONNECTED &&
+            next.sinceEpochMs == previous.sinceEpochMs && next.profileId == previous.profileId
+        ) next.copy(
+            rxBytes = previous.rxBytes, txBytes = previous.txBytes,
+            rxSpeedBps = previous.rxSpeedBps, txSpeedBps = previous.txSpeedBps,
+        ) else next
     }
 
-    private fun startPolling(engine: VpnEngine) {
+    private fun startPolling(engine: VpnEngine, profileId: String, generation: Int, staleAfterMs: Long) {
         stopPolling()
-        lastRx = 0L
-        lastTx = 0L
-        lastSampleAt = 0L
+        val token = stops.value
         pollJob = scope.launch {
+            var lastRx = 0L
+            var lastTx = 0L
+            var lastSampleAt = 0L
+            var missed = 0
             while (isActive) {
                 delay(1_000)
-                if (!isActive) return@launch
-                val snap = engine.snapshot() ?: continue
-                val now = runtime.now()
-                if (lastSampleAt == 0L) {
-                    lastRx = snap.rxBytes
-                    lastTx = snap.txBytes
-                    lastSampleAt = now
-                    _session.update { it.copy(rxBytes = snap.rxBytes, txBytes = snap.txBytes) }
-                    continue
+                val dropped = gate.withLock {
+                    if (stopped(token) || !machine.isCurrent(generation) ||
+                        machine.session.status != TunnelStatus.CONNECTED
+                    ) return@withLock false
+                    val now = runtime.now()
+                    val latest = engine.latestHandshakeEpochMillis()
+                    val snap = engine.snapshot()
+                    missed = if (snap == null) missed + 1 else 0
+                    // Keepalives ensure an endpoint configured for this client is
+                    // periodically contacted. Do not claim a dead peer is connected.
+                    if (missed >= 5 || (latest > 0L && now - latest > staleAfterMs)) {
+                        return@withLock true
+                    }
+                    if (snap != null) {
+                        val seconds = ((now - lastSampleAt).coerceAtLeast(1L)) / 1000.0
+                        val rx = if (lastSampleAt == 0L) 0.0 else ((snap.rxBytes - lastRx) / seconds).coerceAtLeast(0.0)
+                        val tx = if (lastSampleAt == 0L) 0.0 else ((snap.txBytes - lastTx) / seconds).coerceAtLeast(0.0)
+                        lastRx = snap.rxBytes
+                        lastTx = snap.txBytes
+                        lastSampleAt = now
+                        _session.update { it.copy(rxBytes = snap.rxBytes, txBytes = snap.txBytes, rxSpeedBps = rx, txSpeedBps = tx) }
+                    }
+                    false
                 }
-                val seconds = ((now - lastSampleAt).coerceAtLeast(1L)) / 1000.0
-                val rxBps = (snap.rxBytes - lastRx) / seconds
-                val txBps = (snap.txBytes - lastTx) / seconds
-                lastRx = snap.rxBytes
-                lastTx = snap.txBytes
-                lastSampleAt = now
-                _session.update {
-                    it.copy(
-                        rxBytes = snap.rxBytes,
-                        txBytes = snap.txBytes,
-                        rxSpeedBps = rxBps.coerceAtLeast(0.0),
-                        txSpeedBps = txBps.coerceAtLeast(0.0),
-                    )
+                if (dropped) {
+                    // The down path cancels polling; run it independently.
+                    scope.launch { handleDown(profileId, generation, token) }
+                    return@launch
                 }
             }
         }

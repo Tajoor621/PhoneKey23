@@ -3,6 +3,9 @@ package com.phonekey.vpn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertTrue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.phonekey.vpn.domain.model.Session
 import com.phonekey.vpn.domain.model.TunnelStatus
@@ -37,4 +40,22 @@ class ConnectFlowTest {
         compose.onNodeWithText("None selected").assertIsDisplayed()
         compose.onNodeWithText("Tap to connect").assertIsDisplayed()
     }
+    @Test
+    fun pendingConnectionCanBeCancelled() {
+        var cancelled = false
+        compose.setContent {
+            PhoneKeyTheme {
+                HomeScreen(
+                    session = Session(status = TunnelStatus.CONNECTING),
+                    selected = null,
+                    onToggle = { cancelled = true },
+                    onChooseProfile = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Tap to cancel").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Disconnect").performClick()
+        compose.runOnIdle { assertTrue(cancelled) }
+    }
+
 }

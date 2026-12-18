@@ -20,8 +20,8 @@ object ConfigTexts {
     const val MAX_BYTES = 1_000_000
 
     fun tunnelName(profile: VpnProfile): String {
-        val slug = profile.name.lowercase().filter { it.isLetterOrDigit() }.take(8)
-        val tail = profile.id.filter { it.isLetterOrDigit() }.take(6).lowercase()
+        val slug = profile.name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(8)
+        val tail = profile.id.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.take(6).lowercase()
         val raw = (if (slug.isEmpty()) "pk" else slug) + tail
         return raw.take(15).ifEmpty { "phonekey" }
     }
@@ -72,15 +72,7 @@ object ConfigTexts {
             if (fields.keepalive.isNotBlank()) add("PersistentKeepalive = ${fields.keepalive.trim()}")
         }
         val raw = lines.joinToString("\n") + "\n"
-        return Result.success(
-            VpnProfile(
-                name = name.trim(),
-                protocol = Protocol.WIREGUARD,
-                rawConfig = raw,
-                endpoint = endpoint.ifBlank { null },
-                address = address,
-            ),
-        )
+        return import(raw, name.trim())
     }
 
     fun import(text: String, suggestedName: String? = null): Result<VpnProfile> {
@@ -105,10 +97,52 @@ object ConfigTexts {
         )
     }
 
-    fun endpointHost(configText: String): String? {
-        val sections = parseSections(configText)
-        val peer = sections.firstOrNull { it.name.equals("Peer", ignoreCase = true) } ?: return null
-        return peer.value("Endpoint")?.trim()?.ifBlank { null }
+    fun endpointHost(configText: String): String? = endpoints(configText).firstOrNull()
+
+    fun endpoints(configText: String): List<String> = parseSections(configText)
+        .filter { it.name.equals("Peer", ignoreCase = true) }
+        .mapNotNull { it.value("Endpoint")?.ifBlank { null } }
+
+    /**
+     * A passive, idle WireGuard peer does not initiate a handshake on UP.
+     * For client peers with an endpoint, use a 15s keepalive when the config
+     * omits it or sets zero. Positive values are preserved. Change the
+     * connection copy only, never the user's saved/exported configuration.
+     */
+    fun withHandshakeKeepalive(configText: String): String {
+        val lines = configText.lines()
+        val output = mutableListOf<String>()
+        val section = mutableListOf<String>()
+        fun flush() {
+            val peer = section.firstOrNull()?.substringBefore('#')?.trim()
+                ?.equals("[Peer]", ignoreCase = true) == true
+            if (peer && section.any { it.substringBefore('#').substringBefore('=').trim().equals("Endpoint", true) }) {
+                val index = section.indexOfFirst {
+                    it.substringBefore('#').substringBefore('=').trim().equals("PersistentKeepalive", true)
+                }
+                if (index < 0) section.add("PersistentKeepalive = 15")
+                else if (section[index].substringBefore('#').substringAfter('=').trim().let { it.toIntOrNull() == 0 || it.equals("off", true) }) {
+                    section[index] = "PersistentKeepalive = 15"
+                }
+            }
+            output.addAll(section)
+            section.clear()
+        }
+        lines.forEach { line ->
+            val header = line.substringBefore('#').trim()
+            if (header.startsWith("[") && header.endsWith("]")) flush()
+            section.add(line)
+        }
+        flush()
+        return output.joinToString("\n")
+    }
+
+    fun handshakeStaleAfterMs(configText: String): Long {
+        val maxInterval = parseSections(configText)
+            .filter { it.name.equals("Peer", ignoreCase = true) }
+            .mapNotNull { it.value("PersistentKeepalive")?.toLongOrNull()?.coerceIn(0, 65535) }
+            .maxOrNull() ?: 0L
+        return com.phonekey.vpn.domain.TunnelLimits.STALE_HANDSHAKE_MS + maxInterval * 1000L
     }
 
     /**
@@ -118,19 +152,22 @@ object ConfigTexts {
      */
     fun withApplicationFilter(configText: String, packages: List<String>, includeOnly: Boolean): String {
         val cleaned = packages.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        require(cleaned.all { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*")) }) {
+            "Split tunneling contains an invalid Android package name."
+        }
         val keep = if (includeOnly) "IncludedApplications" else "ExcludedApplications"
         val drop = if (includeOnly) "ExcludedApplications" else "IncludedApplications"
         var text = configText
         for (legacy in listOf(drop, "AllowedApplications")) {
-            text = Regex("(?im)^$legacy\\s*=.*(?:\\R)?").replace(text, "")
+            text = Regex("(?im)^[ \\t]*$legacy[ \\t]*=.*(?:\\R)?").replace(text, "")
         }
         if (cleaned.isEmpty()) {
-            return Regex("(?im)^$keep\\s*=.*(?:\\R)?").replace(text, "")
+            return Regex("(?im)^[ \\t]*$keep[ \\t]*=.*(?:\\R)?").replace(text, "")
         }
         val line = "$keep = ${cleaned.joinToString(", ")}"
-        val pattern = Regex("(?im)^$keep\\s*=.*$")
+        val pattern = Regex("(?im)^[ \\t]*$keep[ \\t]*=.*$")
         if (pattern.containsMatchIn(text)) return pattern.replace(text, line)
-        val interfaceHeader = Regex("(?im)^\\[Interface]\\s*$")
+        val interfaceHeader = Regex("(?im)^[ \\t]*\\[Interface][ \\t]*(?:#.*)?$")
         if (!interfaceHeader.containsMatchIn(text)) return text
         return interfaceHeader.replace(text) { "${it.value}\n$line" }
     }
@@ -144,26 +181,32 @@ object ConfigTexts {
         val sections = parseSections(raw)
         val iface = sections.firstOrNull { it.name.equals("Interface", ignoreCase = true) }
             ?: return Result.failure(IllegalArgumentException("WireGuard config is missing [Interface]."))
-        val peer = sections.firstOrNull { it.name.equals("Peer", ignoreCase = true) }
-            ?: return Result.failure(IllegalArgumentException("WireGuard config is missing [Peer]."))
+        val peers = sections.filter { it.name.equals("Peer", ignoreCase = true) }
+        if (peers.isEmpty()) return Result.failure(IllegalArgumentException("WireGuard config is missing [Peer]."))
         val privateKey = iface.value("PrivateKey").orEmpty()
         val address = iface.value("Address").orEmpty()
-        val publicKey = peer.value("PublicKey").orEmpty()
-        val allowed = peer.value("AllowedIPs").orEmpty()
-        val endpoint = peer.value("Endpoint")
-        when {
-            !isPlausibleKey(privateKey) ->
-                return Result.failure(IllegalArgumentException("Interface private key is missing or not a WireGuard key."))
-            address.isBlank() ->
-                return Result.failure(IllegalArgumentException("Interface address is missing."))
-            !isPlausibleKey(publicKey) ->
-                return Result.failure(IllegalArgumentException("Peer public key is missing or not a WireGuard key."))
-            allowed.isBlank() ->
-                return Result.failure(IllegalArgumentException("Peer AllowedIPs is missing."))
-            endpoint != null && com.phonekey.vpn.domain.model.ProtocolPolicy.isDocumentationEndpoint(endpoint) ->
-                return Result.failure(IllegalArgumentException(com.phonekey.vpn.domain.model.ProtocolPolicy.DOCUMENTATION_ENDPOINT))
+        fun invalid(message: String) = Result.failure<VpnProfile>(IllegalArgumentException(message))
+        if (!isPlausibleKey(privateKey)) return invalid("Interface private key is missing or not a WireGuard key.")
+        if (address.isBlank()) return invalid("Interface address is missing.")
+        for (peer in peers) {
+            if (!isPlausibleKey(peer.value("PublicKey").orEmpty())) return invalid("Peer public key is missing or not a WireGuard key.")
+            if (peer.value("AllowedIPs").isNullOrBlank()) return invalid("Peer AllowedIPs is missing.")
+            val endpoint = peer.value("Endpoint")
+            if (!endpoint.isNullOrBlank()) {
+                if (!endpointLooksValid(endpoint)) return invalid("Endpoint should look like host:51820 or [IPv6]:51820.")
+                if (com.phonekey.vpn.domain.model.ProtocolPolicy.isDocumentationEndpoint(endpoint)) {
+                    return invalid(com.phonekey.vpn.domain.model.ProtocolPolicy.DOCUMENTATION_ENDPOINT)
+                }
+            }
+            val preshared = peer.value("PresharedKey")
+            if (!preshared.isNullOrBlank() && !isPlausibleKey(preshared)) return invalid("Peer preshared key is not a WireGuard key.")
+            val keepalive = peer.value("PersistentKeepalive")
+            if (!keepalive.isNullOrBlank() && !keepalive.equals("off", true) && (keepalive.toIntOrNull()?.let { it !in 0..65535 } != false)) {
+                return invalid("PersistentKeepalive must be between 0 and 65535 seconds.")
+            }
         }
-        val host = endpoint?.substringBefore(':')?.ifBlank { null }
+        val endpoint = peers.firstNotNullOfOrNull { it.value("Endpoint")?.ifBlank { null } }
+        val host = endpoint?.substringBeforeLast(':')?.removePrefix("[")?.removeSuffix("]")?.ifBlank { null }
         val name = suggestedName?.trim().takeUnless { it.isNullOrEmpty() }
             ?: host
             ?: "WireGuard"
@@ -195,9 +238,10 @@ object ConfigTexts {
         } else {
             host = trimmed.substringBeforeLast(':', "")
             port = trimmed.substringAfterLast(':', "")
+            if (host.contains(':')) return false
         }
         val portNumber = port.toIntOrNull() ?: return false
-        return host.isNotBlank() && portNumber in 1..65535
+        return host.isNotBlank() && host.none { it.isWhitespace() || it == '/' } && portNumber in 1..65535
     }
 
     private data class Section(val name: String, val entries: List<Pair<String, String>>) {
@@ -215,7 +259,7 @@ object ConfigTexts {
             entries.clear()
         }
         text.lineSequence().forEach { line ->
-            val trimmed = line.trim()
+            val trimmed = line.substringBefore('#').trim()
             if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith(";")) return@forEach
             if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
                 flush()

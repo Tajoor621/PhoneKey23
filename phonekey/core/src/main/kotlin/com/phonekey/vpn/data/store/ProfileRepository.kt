@@ -2,6 +2,7 @@ package com.phonekey.vpn.data.store
 
 import com.phonekey.vpn.domain.ProfileSource
 import com.phonekey.vpn.domain.model.VpnProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -57,9 +58,13 @@ class ProfileRepository(
         return _profiles.value.firstOrNull { it.id == id }
     }
 
-    suspend fun upsert(profile: VpnProfile) = mutate { list ->
-        val index = list.indexOfFirst { it.id == profile.id }
-        if (index >= 0) list[index] = profile else list.add(0, profile)
+    suspend fun upsert(profile: VpnProfile): Boolean = upsertAll(listOf(profile))
+
+    suspend fun upsertAll(incoming: List<VpnProfile>): Boolean = mutate { list ->
+        incoming.forEach { profile ->
+            val index = list.indexOfFirst { it.id == profile.id }
+            if (index >= 0) list[index] = profile else list.add(0, profile)
+        }
     }
 
     suspend fun delete(id: String) = mutate { list ->
@@ -67,30 +72,27 @@ class ProfileRepository(
     }
 
     private suspend fun reload() {
-        val parsed = withContext(io) {
-            if (!file.exists()) {
-                ProfileDocuments.Parsed(
-                    profiles = emptyList(),
-                    broken = emptyList(),
-                    preserved = emptyList(),
-                    unreadableFile = false,
-                    error = null,
-                )
-            } else {
-                ProfileDocuments.parse(file.readText(), sealer)
+        try {
+            val original = withContext(io) { if (file.exists()) file.readText() else null }
+            val parsed = withContext(io) { ProfileDocuments.parse(original ?: "[]", sealer) }
+            gate.withLock {
+                preserved = parsed.preserved
+                unreadableFile = parsed.unreadableFile
+                _profiles.value = parsed.profiles
+                _broken.value = parsed.broken
+                _error.value = parsed.error
+                if (!unreadableFile && preserved.isEmpty() && original != null && fileHasPlaintextConfig(original)) {
+                    writeUnlocked(parsed.profiles)
+                }
             }
-        }
-        gate.withLock {
-            preserved = parsed.preserved
-            unreadableFile = parsed.unreadableFile
-            _profiles.value = parsed.profiles
-            _broken.value = parsed.broken
-            _error.value = parsed.error
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            unreadableFile = true
+            _error.value = "Profile storage could not be opened or encrypted. The existing file was kept."
+        } finally {
             _loading.value = false
-            val needsSeal = !unreadableFile && preserved.isEmpty() &&
-                file.exists() && fileHasPlaintextConfig(file.readText())
-            if (needsSeal) writeUnlocked(parsed.profiles)
-            if (!loaded.isCompleted) loaded.complete(Unit)
+            loaded.complete(Unit)
         }
     }
 
@@ -98,17 +100,26 @@ class ProfileRepository(
         return Regex("\"rawConfig\"\\s*:\\s*\"(?!${Regex.escape(ProfileSealFormat.PREFIX)})").containsMatchIn(json)
     }
 
-    private suspend fun mutate(block: (MutableList<VpnProfile>) -> Unit) {
+    private suspend fun mutate(block: (MutableList<VpnProfile>) -> Unit): Boolean {
         awaitLoaded()
-        gate.withLock {
+        return gate.withLock {
             if (unreadableFile) {
                 _error.value = "profiles.json could not be read, so it was not overwritten."
-                return@withLock
+                return@withLock false
             }
             val next = _profiles.value.toMutableList()
             block(next)
-            _profiles.value = next.toList()
-            writeUnlocked(next)
+            try {
+                writeUnlocked(next)
+                _profiles.value = next.toList()
+                if (_broken.value.isEmpty()) _error.value = null
+                true
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                _error.value = "Could not save encrypted profiles. The previous file was kept."
+                false
+            }
         }
     }
 
@@ -123,9 +134,12 @@ class ProfileRepository(
             }
             val text = ProfileDocuments.serialize(list, preserved, sealer)
             val tmp = File(file.parentFile, "profiles.json.tmp")
-            tmp.writeText(text)
-            if (!tmp.renameTo(file)) {
-                file.writeText(tmp.readText())
+            try {
+                tmp.writeText(text)
+                // Same filesystem rename replaces the destination atomically.
+                // Never fall back to truncating the only copy of the profiles.
+                check(tmp.renameTo(file)) { "Could not replace encrypted profile file." }
+            } finally {
                 tmp.delete()
             }
         }

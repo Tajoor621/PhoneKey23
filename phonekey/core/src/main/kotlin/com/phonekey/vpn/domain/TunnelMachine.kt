@@ -218,7 +218,7 @@ class TunnelMachine {
         if (!held || session.status != TunnelStatus.ERROR) return
         if (!terminal) {
             session = session.copy(
-                killSwitchHold = false,
+                killSwitchHold = true,
                 message = "Tunnel dropped. PhoneKey is blocking other traffic while it reconnects. " +
                     "This block ends if the app is killed. Always-on VPN is the durable switch.",
             )
@@ -257,8 +257,7 @@ object TunnelLimits {
      */
     const val CONNECT_WAKE_MS = 60_000L
     const val PROBE_TIMEOUT_MS = 3_000L
-    const val NETWORK_HANDSHAKE_TIMEOUT_MS = 15_000L
-    const val NETWORK_DEBOUNCE_MS = 1_000L
+    const val STALE_HANDSHAKE_MS = 180_000L
 
     fun reconnectDelayMs(attempt: Int): Long = when (attempt) {
         1 -> 1_000L

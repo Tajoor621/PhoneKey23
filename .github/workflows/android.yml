@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: phonekey-android-${{ github.workflow }}-${{ github.ref }}
@@ -126,7 +126,52 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Publish clearly labelled, commit-specific QA downloads only after every
+  # check passes. These are never production APKs or the latest stable release.
+  debug-release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [core-tests, web, compose-tests, debug-apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: phonekey-debug-apk
+          path: release-assets
+      - name: Package the verified QA build
+        id: package
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' phonekey/app/build.gradle.kts | head -n1)"
+          test -n "$VERSION"
+          test -s release-assets/app-debug.apk
+          git archive --format=zip --output=release-assets/PhoneKey23-source.zip HEAD phonekey
+          (cd release-assets && sha256sum app-debug.apk PhoneKey23-source.zip > SHA256SUMS.txt)
+          echo "tag=debug-v${VERSION}-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+      - name: Publish debug prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.package.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: PhoneKey23 QA build (${{ steps.package.outputs.tag }})
+          prerelease: true
+          make_latest: false
+          body: |
+            Debug-signed test APK from main, after CI checks passed. Not a production-signed release.
+            Export profiles before reinstalling if Android rejects an update because of signing certificate differences.
+          files: |
+            release-assets/app-debug.apk
+            release-assets/PhoneKey23-source.zip
+            release-assets/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   github-release:
+    permissions:
+      contents: write
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [core-tests, web, compose-tests, debug-apk]
     runs-on: ubuntu-latest
@@ -154,6 +199,10 @@ jobs:
             fi
           done
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          if [ "$ready" != true ]; then
+            echo "::error::Production signing is not configured; no release APK will be published."
+            exit 1
+          fi
       - name: Install Android SDK
         if: steps.signing.outputs.ready == 'true'
         run: |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+
+- Cancel pending handshakes and serialize service / backend operations, including reconnect and revocation.
+- Use a runtime keepalive for idle client profiles, monitor stale handshakes, and let WireGuard roam across networks.
+- Fail safely on empty or invalid include-only split lists. Validate all peer endpoints and native WireGuard configs before saving.
+- Fix profile file/bundle imports, bounded reads, atomic encrypted writes, and export error reporting; preserve the actual active profile.
+- Restore the Quick Settings and notification consent flow, and permit cancelling or releasing an in-app block from the home screen.
+- Publish explicit debug QA prereleases after CI; keep production releases dependent on the existing signing secrets.
+
 ## 1.2.0
 
 Runs on Android 7.0 (API 24) through Android 17 (API 37). WireGuard tunnel 1.0.20260102 itself requires API 24, so Android 7.0 is the oldest version this client can install on.

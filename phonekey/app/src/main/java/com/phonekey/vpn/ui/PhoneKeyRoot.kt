@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +39,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.phonekey.vpn.R
 import com.phonekey.vpn.domain.model.ProtocolPolicy
+import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.domain.model.TunnelStatus
 import com.phonekey.vpn.domain.model.VpnProfile
 import com.phonekey.vpn.ui.home.HomeScreen
@@ -73,10 +75,14 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         val selected by vm.selected.collectAsStateWithLifecycle()
         val backStack by nav.currentBackStackEntryAsState()
         val route = backStack?.destination?.route ?: "home"
-        var pendingConnect by remember { mutableStateOf(false) }
+        var pendingConnect by rememberSaveable { mutableStateOf(false) }
         var qrProfile by remember { mutableStateOf<VpnProfile?>(null) }
         var deleteProfile by remember { mutableStateOf<VpnProfile?>(null) }
-        var askedLaunchConnect by remember { mutableStateOf(false) }
+        var askedLaunchConnect by rememberSaveable { mutableStateOf(false) }
+        var handledConnectTick by rememberSaveable { mutableStateOf(0) }
+        fun needsLocalNetwork() = selected?.let { profile ->
+            ConfigTexts.endpoints(profile.rawConfig).any { ProtocolPolicy.needsLocalNetwork(it) }
+        } == true
 
         val vpnPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK && pendingConnect) vm.connectSelected()
@@ -93,10 +99,11 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
             }
         }
         val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (!granted && ProtocolPolicy.needsLocalNetwork(selected?.endpoint)) {
-                vm.note("Local network access was denied. A server on this LAN will not complete a handshake. A public endpoint can still connect.")
+            if (!granted && needsLocalNetwork()) {
+                vm.note("Local network access is required for this profile’s LAN server.")
+            } else {
+                continueConnect()
             }
-            continueConnect()
         }
         val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) vm.importUri(uri)
@@ -122,14 +129,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { stream ->
-                    stream.write(vm.exportBundle().toByteArray())
-                }
-                vm.note("Profiles exported. The file contains private keys.")
-            } catch (error: Exception) {
-                vm.note(error.message ?: "Could not export profiles.")
-            }
+            vm.exportTo(uri)
         }
         val importBundle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) vm.importUri(uri)
@@ -144,7 +144,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         fun connect() {
             if (
                 Build.VERSION.SDK_INT >= 37 &&
-                ProtocolPolicy.needsLocalNetwork(selected?.endpoint) &&
+                needsLocalNetwork() &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
@@ -157,11 +157,13 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         LaunchedEffect(Unit) {
             if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        LaunchedEffect(connectTick) {
-            if (connectTick > 0) connect()
+        LaunchedEffect(connectTick, profilesLoading, selected?.id) {
+            if (connectTick <= handledConnectTick || profilesLoading || selected == null) return@LaunchedEffect
+            handledConnectTick = connectTick
+            connect()
         }
-        LaunchedEffect(settings.autoConnectOnLaunch, settings.selectedProfileId) {
-            if (askedLaunchConnect || !settings.autoConnectOnLaunch || settings.selectedProfileId == null) return@LaunchedEffect
+        LaunchedEffect(settings.autoConnectOnLaunch, selected?.id, profilesLoading) {
+            if (askedLaunchConnect || profilesLoading || !settings.autoConnectOnLaunch || selected == null) return@LaunchedEffect
             askedLaunchConnect = true
             if (session.status == TunnelStatus.DISCONNECTED && VpnService.prepare(context) == null) {
                 connect()
@@ -223,7 +225,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                             else -> null
                         },
                         onToggle = {
-                            if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING) {
+                            if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.killSwitchHold) {
                                 vm.disconnect()
                             } else if (selected == null) {
                                 nav.navigate("profiles")

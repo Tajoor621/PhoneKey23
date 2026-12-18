@@ -1,6 +1,7 @@
 package com.phonekey.vpn.data.vpn
 
 import android.content.Context
+import android.content.pm.PackageManager
 import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.domain.TunnelLimits
 import com.phonekey.vpn.domain.engine.EndpointProber
@@ -66,9 +67,6 @@ class WireGuardEngine(
     private var active: NamedTunnel? = null
 
     @Volatile
-    private var activeProfileId: String? = null
-
-    @Volatile
     private var suppressDown = false
 
     @Volatile
@@ -97,7 +95,6 @@ class WireGuardEngine(
                     suppressDown = false
                     if (active === previous) {
                         active = null
-                        activeProfileId = null
                     }
                 }
                 val restarted = PhoneKeyVpnService.awaitRelaunch(generation)
@@ -105,26 +102,43 @@ class WireGuardEngine(
                     throw IllegalStateException("VPN service did not start. Open PhoneKey and tap Connect.")
                 }
             }
-            val text = ConfigTexts.withApplicationFilter(
+            ConfigTexts.import(profile.rawConfig).getOrThrow()
+            val packages = options.packages.distinct()
+            // Android's VPN builder ignores missing packages in some backends.
+            // Never let an include-only list silently become an unrestricted VPN.
+            if (options.includeOnly && packages.isNotEmpty()) {
+                val installed = packages.filter { packageName ->
+                    try {
+                        @Suppress("DEPRECATION")
+                        appContext.packageManager.getApplicationInfo(packageName, 0)
+                        true
+                    } catch (_: PackageManager.NameNotFoundException) {
+                        false
+                    }
+                }
+                require(installed.size == packages.size) {
+                    "An include-only app is no longer installed or visible. Update your split tunneling settings."
+                }
+            }
+            val text = ConfigTexts.withHandshakeKeepalive(ConfigTexts.withApplicationFilter(
                 profile.rawConfig,
-                options.packages,
+                packages,
                 options.includeOnly,
-            )
+            ))
             val config = try {
                 Config.parse(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)))
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 throw IllegalArgumentException(
-                    "WireGuard rejected this config: ${error.message ?: "invalid .conf"}",
-                    error,
+                    "WireGuard rejected this config. Check keys, addresses, DNS, endpoints, and configuration options.",
                 )
             }
-            val tunnel = NamedTunnel(ConfigTexts.tunnelName(profile)) { state ->
-                if (state == Tunnel.State.DOWN && !suppressDown) {
-                    activeProfileId?.let(onTunnelDown)
+            lateinit var tunnel: NamedTunnel
+            tunnel = NamedTunnel(ConfigTexts.tunnelName(profile)) { state ->
+                if (state == Tunnel.State.DOWN && !suppressDown && active === tunnel) {
+                    onTunnelDown(profile.id)
                 }
             }
             active = tunnel
-            activeProfileId = profile.id
             val result = backend.setState(tunnel, Tunnel.State.UP, config)
             if (result != Tunnel.State.UP) {
                 throw IllegalStateException("WireGuard stayed down.")
@@ -172,7 +186,6 @@ class WireGuardEngine(
         } finally {
             if (active === tunnel) {
                 active = null
-                activeProfileId = null
             }
             suppressDown = false
         }

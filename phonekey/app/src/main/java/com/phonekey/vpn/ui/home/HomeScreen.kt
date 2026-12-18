@@ -3,6 +3,8 @@ package com.phonekey.vpn.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,10 +58,11 @@ fun HomeScreen(
         }
     }
     val busy = session.status == TunnelStatus.CONNECTING
-    val on = session.status == TunnelStatus.CONNECTED || busy
+    val on = session.status == TunnelStatus.CONNECTED || busy || session.killSwitchHold
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -82,20 +85,12 @@ fun HomeScreen(
             when (session.status) {
                 TunnelStatus.CONNECTED -> "Connected"
                 TunnelStatus.CONNECTING -> "Connecting"
-                TunnelStatus.ERROR -> "Not connected"
+                TunnelStatus.ERROR -> if (session.killSwitchHold) "Traffic blocked" else "Not connected"
                 TunnelStatus.DISCONNECTED -> "Off"
             },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        val detail = session.message
-        if (!detail.isNullOrBlank() && session.status != TunnelStatus.DISCONNECTED) {
-            Text(
-                detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         Text(
             if (session.status == TunnelStatus.CONNECTED) formatDuration(session.sinceEpochMs, now) else "00:00",
             style = MaterialTheme.typography.displaySmall,
@@ -119,7 +114,7 @@ fun HomeScreen(
                 .clip(CircleShape)
                 .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
                 .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                .clickable(role = Role.Button, enabled = !busy, onClick = onToggle),
+                .clickable(role = Role.Button, onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -131,7 +126,7 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            if (on) "Tap to disconnect" else "Tap to connect",
+            if (busy) "Tap to cancel" else if (on) "Tap to disconnect" else "Tap to connect",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -147,7 +142,7 @@ fun HomeScreen(
                 },
             )
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(24.dp))
         ProfileCard(selected, onChooseProfile)
         if (session.status == TunnelStatus.CONNECTED) {
             Spacer(Modifier.height(12.dp))

@@ -91,13 +91,13 @@ fun SettingsScreen(
         )
         Toggle(
             title = "Split tunneling",
-            body = "Choose apps below, or type package names. Off the switch, nothing is filtered.",
+            body = "Choose apps below, or type package names. Changes apply next time you connect. When off, apps are not filtered.",
             checked = settings.splitTunnelEnabled,
             onChecked = { value -> onChange { it.copy(splitTunnelEnabled = value) } },
         )
         Toggle(
             title = "Only selected apps use the VPN",
-            body = "Off: selected apps bypass the tunnel. On: only selected apps use it.",
+            body = "Off: selected apps bypass the tunnel. On: only selected apps use it; select at least one app.",
             checked = settings.splitIncludeOnly,
             onChecked = { value -> onChange { it.copy(splitIncludeOnly = value) } },
         )

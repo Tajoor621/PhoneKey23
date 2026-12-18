@@ -7,7 +7,6 @@ import com.phonekey.vpn.data.store.SettingsRepository
 import com.phonekey.vpn.data.vpn.AndroidTunnelRuntime
 import com.phonekey.vpn.data.vpn.EndpointProbe
 import com.phonekey.vpn.data.vpn.EngineFactory
-import com.phonekey.vpn.data.vpn.UnderlyingNetworkWatcher
 import com.phonekey.vpn.data.vpn.VpnRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +39,5 @@ class AppContainer(context: Context) {
         )
         holder[0] = repo
         vpnRepository = repo
-        UnderlyingNetworkWatcher(appContext, repo).start()
     }
 }

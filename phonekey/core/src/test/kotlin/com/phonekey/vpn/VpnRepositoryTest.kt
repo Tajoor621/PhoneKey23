@@ -73,6 +73,38 @@ class VpnRepositoryTest {
     }
 
     @Test
+    fun disconnectInterruptsHandshakeAndAllowsCleanReconnect() = runBlocking {
+        val engine = FakeEngine(handshake = true)
+        engine.blockHandshake = CompletableDeferred()
+        val repo = harness(engine)
+        val first = launch { repo.connectSelectedAndAwait() }
+        withTimeout(2_000) {
+            while (engine.sawHandshakeMessage == null) delay(10)
+        }
+        repo.disconnect()
+        withTimeout(2_000) {
+            first.join()
+            while (repo.session.value.status != TunnelStatus.DISCONNECTED) delay(10)
+        }
+        assertEquals(1, engine.disconnectCount)
+        assertTrue(engine.runtime.wakeReleased)
+        engine.blockHandshake = null
+        repo.connectSelectedAndAwait()
+        assertEquals(TunnelStatus.CONNECTED, repo.session.value.status)
+        assertEquals(2, engine.connectCount)
+    }
+
+    @Test
+    fun emptyIncludeOnlyListFailsClosed() = runBlocking {
+        val engine = FakeEngine(handshake = true)
+        val repo = harness(engine, includeOnlyEmpty = true)
+        repo.connectSelectedAndAwait()
+        assertEquals(TunnelStatus.ERROR, repo.session.value.status)
+        assertEquals(0, engine.connectCount)
+        assertTrue(repo.session.value.message?.contains("at least one app") == true)
+    }
+
+    @Test
     fun secondConnectWhileConnectingIsIgnored() = runBlocking {
         val engine = FakeEngine(handshake = true)
         val gate = CompletableDeferred<Unit>()
@@ -132,7 +164,7 @@ class VpnRepositoryTest {
         engine.handshake = false
         repo.onTunnelDown(engine.profileId)
         withTimeout(2_000) {
-            while (!repo.session.value.killSwitchHold) delay(10)
+            while (!repo.session.value.killSwitchHold || engine.connectCount < 1 + TunnelLimits.MAX_RECONNECTS) delay(10)
         }
         assertTrue(repo.session.value.message?.contains("blocking") == true)
         assertEquals(1 + TunnelLimits.MAX_RECONNECTS, engine.connectCount)
@@ -184,6 +216,7 @@ class VpnRepositoryTest {
         killSwitch: Boolean = false,
         sleeper: suspend (Long) -> Unit = { },
         probe: EndpointProber = EndpointProber { null },
+        includeOnlyEmpty: Boolean = false,
     ): VpnRepository {
         val runtime = FakeRuntime(engine)
         engine.runtime = runtime
@@ -199,6 +232,8 @@ class VpnRepositoryTest {
                 override suspend fun snapshot() = AppSettings(
                     killSwitch = killSwitch,
                     selectedProfileId = profile.id,
+                    splitTunnelEnabled = includeOnlyEmpty,
+                    splitIncludeOnly = includeOnlyEmpty,
                 )
             },
             runtime = runtime,
@@ -251,6 +286,7 @@ private class FakeEngine(
     var disconnectCount = 0
     var profileId: String = ""
     var blockConnect: CompletableDeferred<Unit>? = null
+    var blockHandshake: CompletableDeferred<Unit>? = null
     var onAwait: () -> Unit = {}
     lateinit var runtime: FakeRuntime
     var sawHandshakeMessage: String? = null
@@ -265,6 +301,7 @@ private class FakeEngine(
     override suspend fun awaitConnection(timeoutMillis: Long): Boolean {
         onAwait()
         sawHandshakeMessage = TunnelMachine.HANDSHAKE_WAIT
+        blockHandshake?.await()
         return handshake
     }
 
