@@ -24,7 +24,7 @@ interface VpnEngine {
     suspend fun connect(profile: VpnProfile, options: EngineOptions)
 
     /** Returns true only when the engine has verified a live peer handshake. */
-    suspend fun awaitConnection(timeoutMillis: Long): Boolean = true
+    suspend fun awaitConnection(timeoutMillis: Long): Boolean = false
 
     fun latestHandshakeEpochMillis(): Long = 0L
 

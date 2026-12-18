@@ -66,7 +66,7 @@ export function isDocumentationEndpoint(endpoint: string | null | undefined): bo
     const colon = host.lastIndexOf(":");
     if (colon > 0) host = host.slice(0, colon);
   }
-  host = host.toLowerCase();
+  host = host.toLowerCase().replace(/\.$/, "");
   if (
     host === "example" ||
     host.endsWith(".example") ||
@@ -81,6 +81,7 @@ export function isDocumentationEndpoint(endpoint: string | null | undefined): bo
   ) {
     return true;
   }
+  if (/^2001:0?db8(?::|$)/.test(host)) return true;
   const parts = host.split(".");
   if (parts.length !== 4 || parts.some((part) => !/^\d+$/.test(part) || Number(part) > 255)) return false;
   const [a, b, c] = parts.map(Number);
@@ -134,13 +135,7 @@ export function generateWireGuard(name: string, fields: WireGuardFields): VpnPro
   lines.push(`AllowedIPs = ${allowed}`);
   if (endpoint) lines.push(`Endpoint = ${endpoint}`);
   if (fields.keepalive.trim()) lines.push(`PersistentKeepalive = ${fields.keepalive.trim()}`);
-  return makeProfile({
-    name: name.trim(),
-    protocol: "WIREGUARD",
-    rawConfig: `${lines.join("\n")}\n`,
-    endpoint: endpoint || null,
-    address,
-  });
+  return importConfig(lines.join("\n"), name.trim());
 }
 
 export function importConfig(text: string, suggestedName?: string | null): VpnProfile {
@@ -158,20 +153,30 @@ export function importConfig(text: string, suggestedName?: string | null): VpnPr
 function importWireGuard(raw: string, suggestedName?: string | null): VpnProfile {
   const sections = parseSections(raw);
   const iface = sections.find((section) => section.name.toLowerCase() === "interface");
-  const peer = sections.find((section) => section.name.toLowerCase() === "peer");
+  const peers = sections.filter((section) => section.name.toLowerCase() === "peer");
   if (!iface) throw new Error("WireGuard config is missing [Interface].");
-  if (!peer) throw new Error("WireGuard config is missing [Peer].");
+  if (peers.length === 0) throw new Error("WireGuard config is missing [Peer].");
   const privateKey = iface.value("PrivateKey") ?? "";
   const address = iface.value("Address") ?? "";
-  const publicKey = peer.value("PublicKey") ?? "";
-  const allowed = peer.value("AllowedIPs") ?? "";
-  const endpoint = peer.value("Endpoint") ?? null;
   if (!isPlausibleKey(privateKey)) throw new Error("Interface private key is missing or not a WireGuard key.");
   if (!address.trim()) throw new Error("Interface address is missing.");
-  if (!isPlausibleKey(publicKey)) throw new Error("Peer public key is missing or not a WireGuard key.");
-  if (!allowed.trim()) throw new Error("Peer AllowedIPs is missing.");
-  if (endpoint && isDocumentationEndpoint(endpoint)) throw new Error(DOCS_ENDPOINT);
-  const host = endpoint?.split(":")[0]?.trim();
+  for (const peer of peers) {
+    const publicKey = peer.value("PublicKey") ?? "";
+    if (!isPlausibleKey(publicKey)) throw new Error("Peer public key is missing or not a WireGuard key.");
+    if (!peer.value("AllowedIPs")?.trim()) throw new Error("Peer AllowedIPs is missing.");
+    const endpoint = peer.value("Endpoint");
+    if (endpoint && !endpointLooksValid(endpoint)) throw new Error("Endpoint should look like host:51820 or [IPv6]:51820.");
+    if (endpoint && isDocumentationEndpoint(endpoint)) throw new Error(DOCS_ENDPOINT);
+    const preshared = peer.value("PresharedKey");
+    if (preshared && !isPlausibleKey(preshared)) throw new Error("Peer preshared key is not a WireGuard key.");
+    const keepalive = peer.value("PersistentKeepalive");
+    if (keepalive && keepalive.toLowerCase() !== "off" &&
+        (!/^\d+$/.test(keepalive) || Number(keepalive) > 65535)) {
+      throw new Error("PersistentKeepalive must be between 0 and 65535 seconds.");
+    }
+  }
+  const endpoint = peers.map((peer) => peer.value("Endpoint")).find((value) => value) ?? null;
+  const host = endpoint?.slice(0, endpoint.lastIndexOf(":")).replace(/^\[|\]$/g, "").trim();
   const name = cleanName(suggestedName) ?? (host || "WireGuard");
   return makeProfile({
     name,
@@ -188,10 +193,10 @@ function isSstp(raw: string): boolean {
 }
 
 function endpointLooksValid(endpoint: string): boolean {
-  const port = endpoint.slice(endpoint.lastIndexOf(":") + 1);
-  const host = endpoint.slice(0, endpoint.lastIndexOf(":"));
-  const portNumber = Number(port);
-  return Boolean(host) && Number.isInteger(portNumber) && portNumber >= 1 && portNumber <= 65535;
+  const match = /^(?:\[([^\]\s]+)\]|([^:\s/]+)):(\d+)$/.exec(endpoint);
+  if (!match) return false;
+  const port = Number(match[3]);
+  return Number.isInteger(port) && port >= 1 && port <= 65535;
 }
 
 function cleanName(value?: string | null): string | null {
@@ -223,7 +228,7 @@ export function importProfileBundle(text: string, existingPublicKeys: Iterable<s
   } catch {
     throw new Error("That file is not a PhoneKey profile export.");
   }
-  if (root.phonekey !== 1 || !Array.isArray(root.profiles)) {
+  if (!root || root.phonekey !== 1 || !Array.isArray(root.profiles)) {
     throw new Error("That file is not a PhoneKey profile export.");
   }
   const seen = new Set(
@@ -290,7 +295,7 @@ function parseSections(text: string): Section[] {
     entries = [];
   };
   for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim();
+    const trimmed = line.split("#", 1)[0].trim();
     if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith(";")) continue;
     if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
       flush();

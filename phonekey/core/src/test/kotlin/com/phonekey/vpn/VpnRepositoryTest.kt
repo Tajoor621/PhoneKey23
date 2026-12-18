@@ -309,5 +309,7 @@ private class FakeEngine(
         disconnectCount += 1
     }
 
-    override fun snapshot(): TrafficSnapshot? = null
+    override fun latestHandshakeEpochMillis(): Long = if (handshake) System.currentTimeMillis() else 0L
+
+    override fun snapshot(): TrafficSnapshot? = TrafficSnapshot(0, 0)
 }

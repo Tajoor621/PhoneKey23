@@ -311,7 +311,7 @@ class VpnRepository(
                     val now = runtime.now()
                     val latest = engine.latestHandshakeEpochMillis()
                     val snap = engine.snapshot()
-                    missed = if (snap == null) missed + 1 else 0
+                    missed = if (snap == null || latest <= 0L) missed + 1 else 0
                     // Keepalives ensure an endpoint configured for this client is
                     // periodically contacted. Do not claim a dead peer is connected.
                     if (missed >= 5 || (latest > 0L && now - latest > staleAfterMs)) {

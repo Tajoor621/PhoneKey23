@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class PhoneKeyVpnService : GoBackend.VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var latest: Session = Session()
-    private var boundGeneration = 0
+    @Volatile private var boundGeneration = 0
     @Volatile private var blackhole: ParcelFileDescriptor? = null
 
     override fun onCreate() {
@@ -58,11 +58,12 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
         if (token != NO_TOKEN && !startedByUs) {
             startForegroundCompat(buildNotification(latest))
             // An older start intent must not stop a newer, valid VPN service.
-            if (boundGeneration != liveGeneration) stopQuietly()
+            if (boundGeneration != liveGeneration && pendingGeneration == 0) stopQuietly()
             return START_NOT_STICKY
         }
         if (token != NO_TOKEN) {
             boundGeneration = token
+            if (pendingGeneration == token) pendingGeneration = 0
         } else if (boundGeneration == 0) {
             boundGeneration = liveGeneration
         }
@@ -252,6 +253,9 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
         private var instance: PhoneKeyVpnService? = null
 
         @Volatile
+        private var pendingGeneration = 0
+
+        @Volatile
         private var restartOnDestroy = false
 
         fun restartOnNextDestroy() {
@@ -271,6 +275,7 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
         fun armStart(): Int {
             val token = generation.incrementAndGet()
             liveGeneration = token
+            pendingGeneration = token
             return token
         }
 
@@ -279,15 +284,19 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
          * Never starts GoBackend.VpnService: that class is removed from the manifest.
          */
         suspend fun ensureRunning(context: android.content.Context): Boolean {
-            val running = instance
-            if (running != null && liveGeneration != 0 && running.boundGeneration == liveGeneration) {
+            if (instance?.boundGeneration == liveGeneration) return true
+            // A start requested by onDestroy or boot may already be in flight.
+            if (pendingGeneration != 0 && pendingGeneration == liveGeneration && awaitReady()) {
                 return true
             }
-            // A restart requested from onDestroy is already in flight. Arming a second
-            // token would make that start look stale and the service would stop itself.
-            if (running != null && liveGeneration != 0) {
-                return awaitReady()
+            // Do not reuse a stopped service. It must finish onDestroy before
+            // the parent's static GoBackend service future can be replaced.
+            val deadline = SystemClock.elapsedRealtime() + READY_TIMEOUT_MS
+            while (instance != null && instance?.boundGeneration != liveGeneration) {
+                if (SystemClock.elapsedRealtime() >= deadline) return false
+                delay(20)
             }
+            if (instance?.boundGeneration == liveGeneration) return true
             return try {
                 val token = armStart()
                 val intent = Intent(context, PhoneKeyVpnService::class.java)
@@ -322,6 +331,7 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
 
         fun requestStop() {
             restartOnDestroy = false
+            pendingGeneration = 0
             liveGeneration = generation.incrementAndGet()
             instance?.releaseBlackhole()
             instance?.stopIfStale()
