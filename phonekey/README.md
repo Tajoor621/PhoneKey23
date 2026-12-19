@@ -49,7 +49,7 @@ The app supports Android allowed/excluded application lists. Include-only mode r
 | `WAKE_LOCK` | Partial wake lock for the whole connect attempt (60 second cap), released when the attempt ends |
 | `CAMERA` | Optional QR scanning |
 
-The VPN service is guarded by `BIND_VPN_SERVICE`; Android's `VpnService.prepare()` consent flow must be completed before connecting. The service currently declares the `specialUse` foreground-service subtype `vpn`; this declaration and distribution-policy compliance must be reviewed against the target Android versions and chosen distribution channel.
+The VPN service is guarded by `BIND_VPN_SERVICE`; Android's `VpnService.prepare()` consent flow must be completed before connecting. On Android 14+, the manifest and startForeground call use the existing `specialUse` declaration with subtype `vpn`. The [Android foreground-service types guide](https://developer.android.com/develop/background-work/services/fgs/service-types) requires a concrete explanation for specialUse, and explicitly includes VPN apps configured via system settings among systemExempted eligibility cases. The existing declaration is retained pending device verification of VPN consent, boot, Quick Settings and notification starts; switching type without checking eligibility could cause a ForegroundServiceTypeNotAllowedException. Google Play distribution would additionally require a foreground-service declaration review; PhoneKey is distributed through GitHub. This review is not proof of runtime or Play-policy compliance.
 
 ## Build and test
 
@@ -69,7 +69,7 @@ The app handles `phonekey://activate` only. `https://tajoor621.github.io/PhoneKe
 
 ## Battery
 
-A connected tunnel is a foreground service. Doze can still restrict a process the user force-stops or that the vendor puts in deep sleep. If the tunnel drops while the phone is idle, exempt PhoneKey from battery optimization in system settings. The app does not request that exemption by itself.
+A connected tunnel is a foreground service. Doze can still restrict a process the user force-stops or that the vendor puts in deep sleep. If the tunnel drops while the phone is idle, exempt PhoneKey from battery optimization in system settings. Settings → Battery optimization offers a skippable explanation and opens Android’s battery-optimization settings. It does not request direct exemption permission or change the exemption automatically.
 
 ## 16 KB pages
 
@@ -84,7 +84,7 @@ Passing main-branch CI publishes a debug-signed, commit-specific QA prerelease (
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-It creates a signed `PhoneKey23-release.apk`, a source archive and `SHA256SUMS.txt`. A production release tag fails closed if signing secrets are missing; a debug APK is never substituted as a production release.
+Release builds enable R8 with keep rules for WireGuard, stored Gson models and Compose runtime; debug remains unminified. Device validation of the minified build is still required. It creates a signed `PhoneKey23-release.apk`, a source archive and `SHA256SUMS.txt`. A production release tag fails closed if signing secrets are missing; a debug APK is never substituted as a production release.
 
 Keep the signing keystore and passwords private and backed up securely. Do not commit them to the repository.
 

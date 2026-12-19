@@ -49,6 +49,8 @@ fun SettingsScreen(
     var packageDraft by remember { mutableStateOf(settings.splitTunnelPackages.joinToString("\n")) }
     var packagesFocused by remember { mutableStateOf(false) }
     var pickerOpen by remember { mutableStateOf(false) }
+    var batteryPrompt by remember { mutableStateOf(false) }
+    var batteryError by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     LaunchedEffect(settings.splitTunnelPackages, packagesFocused) {
         if (!packagesFocused) packageDraft = settings.splitTunnelPackages.joinToString("\n")
@@ -95,6 +97,30 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
         )
+        OutlinedButton(onClick = { batteryPrompt = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Battery optimization")
+        }
+        Text("Optional: if the tunnel drops while idle, allow PhoneKey unrestricted battery use in Android settings.",
+            style = MaterialTheme.typography.bodyMedium)
+        if (batteryError) Text("Battery optimization settings are unavailable on this device.", color = MaterialTheme.colorScheme.error)
+        if (batteryPrompt) {
+            AlertDialog(
+                onDismissRequest = { batteryPrompt = false },
+                title = { Text("Battery optimization") },
+                text = { Text("Allowing PhoneKey to run without battery optimization may improve idle tunnel reliability and consume additional battery. This is optional and does not guarantee a connection. You can change it at any time.") },
+                confirmButton = { TextButton(onClick = {
+                    batteryPrompt = false
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        batteryError = false
+                    } catch (_: Exception) {
+                        batteryError = true
+                    }
+                }) { Text("Open system settings") } },
+                dismissButton = { TextButton(onClick = { batteryPrompt = false }) { Text("Not now") } },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         Toggle(
             title = "Split tunneling",
             body = "Choose apps below, or type package names. Changes apply next time you connect. When off, apps are not filtered.",

@@ -15,6 +15,7 @@
 - G12: Reject an empty include-only split list at the engine boundary and filter generation; disabled split tunneling never sends include-only options.
 - G13: Flush and fsync temporary encrypted profile files before atomic replacement; retain the previous file on sync failure.
 - G15: Default browser imports/forms/edits to check-only, with explicit consent before storing new or changed keys. Previously saved profiles remain accessible.
+- G16/G17/G18: Enable release R8 with conservative keep rules, add an optional battery-settings prompt and document foreground-service type review. Device and release validation remain pending.
 - G20: Ignore private configuration and signing files throughout the repository.
 - G21: Check versionCode against the prior production tag and versionName against this changelog.
 
