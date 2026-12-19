@@ -5,3 +5,9 @@ The Pages deployment is static: `docs/index.html`, supporting HTML/CSS/JS, paths
 Do not delete historical audit information: move the existing Android baseline to this directory and update the relative link. Retain all build files, lockfiles, LICENSE, and CI scripts.
 
 The owner authorized reconciling legacy AGENTS rules. The new maintenance scope works alongside the preview contract, and permits replacing app-specific icon assets while retaining platform attribution and preview code.
+
+## Cleanup evidence
+- Removed `.grok/favicon-preview.html`, `.grok/favicon-preview.png`, `.grok/preview.log`, `.grok/status`: tracked generated previews/log/status, no input consumers (`git grep -nE 'favicon-preview|\\.grok/preview\\.log|\\.grok/status' -- ':!docs/audit/**' ':!screenshots/**' ':!.grok/**'` yields only ignore entries and preview log output writer).
+- Removed duplicate `screenshots/app-builder-built-mobile.png` (SHA256 eaba6580a66b21034109b2fbda101c4565fccb30d6e42b505f28d78dc9311cb1), `screenshots/app-builder-built.png` (SHA256 261381f4f934f9e03b6337a9e390ba93a5e6526936620d7fa17f08842144de94), and associated generated JSON verdict. `sha256sum screenshots/*png` confirms identical preview counterparts. `git grep -nE 'app-builder-(preview|built)(-mobile)?\\.(png|json)'` yields only generated verdicts, smoke-script output paths and QA instructions, no production references; a fresh QA run recreates these.
+- Moved `phonekey/BASELINE.md` to `docs/audit/historical-baseline.md`; reference search found only phonekey/README.md, now updated.
+- Game-related skill documents: source/CI grep found no references beyond legacy AGENTS/skill documentation. Retained rather than removing instructions that still cross-reference each other until the preview shell is retired; no runtime benefit from deleting them. Both favicons retained because independently referenced.
