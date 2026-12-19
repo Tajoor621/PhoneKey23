@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#10140f" />
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+  <link rel="stylesheet" href="../site.css" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <title>Check a WireGuard profile — PhoneKey23</title>
+  <meta name="description" content="Inspect the structure of your configuration locally. No files are uploaded." />
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="window-titlebar" aria-hidden="true">PhoneKey23 · VPN setup guide</div>
+  <header class="site-header"><div class="wrap">
+    <a class="wordmark" href="../"><img src="../icons/icon-192.png" width="32" height="32" alt=""> PhoneKey23</a>
+    <nav class="nav" aria-label="Setup tools">
+      <a href="../#providers">Providers</a><a href="../tools/">Check profile</a><a href="../notes/">Notes</a><a href="../activate/">Open Android app</a>
+    </nav>
+  </div></header>
+  <main id="content" class="wrap narrow tool-page" tabindex="-1">
+    <p class="kicker">Local profile checker</p>
+    <h1>Check a WireGuard profile</h1>
+    <p class="lede">Select a .conf file to inspect its structure on this device. Nothing is uploaded, saved, or displayed as a private key. This is not a server or connectivity test.</p>
+    <section class="tool-card" aria-labelledby="check-title">
+      <h2 id="check-title">Open a configuration</h2>
+      <label for="config-file">WireGuard configuration (.conf, up to 1 MB)</label>
+      <input id="config-file" type="file" accept=".conf,text/plain" />
+      <p class="caption">You may also open a .conf file with the installed PWA on supported desktops.</p>
+      <div class="actions"><button id="clear-profile" class="button secondary" type="button">Clear result</button></div>
+      <div id="profile-result" role="status" aria-live="polite">No configuration selected.</div>
+    </section>
+    <aside class="notice"><strong>Keep private keys private</strong><p>Use a provider-issued file from OctoHide or Proton VPN, or your own server. The Android app performs full validation and a real handshake. Use this tool only to check structure.</p></aside>
+    <div class="actions"><a class="button" href="../activate/">Open Android app</a><a class="button secondary" href="../#providers">Get a provider profile</a></div>
+  </main>
+  <footer class="site-footer"><div class="wrap"><p>PhoneKey23 · Local setup tools · The website does not connect a VPN.</p><a href="../">Back to guide</a></div></footer>
+  <script src="../site.js"></script>
+  <script src="../pwa-tools.js"></script>
+</body>
+</html>

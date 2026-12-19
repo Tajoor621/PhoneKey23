@@ -1,0 +1,14 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "body": [
+    {"type":"TextBlock","text":"PhoneKey23","weight":"Bolder","size":"Large","wrap":true},
+    {"type":"TextBlock","text":"${summary}","wrap":true},
+    {"type":"TextBlock","text":"${notice}","isSubtle":true,"wrap":true}
+  ],
+  "actions":[
+    {"type":"Action.Execute","title":"Provider guide","verb":"providers"},
+    {"type":"Action.Execute","title":"Check profile","verb":"check"}
+  ]
+}

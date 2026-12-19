@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "PhoneKey23 — VPN Setup Guide",
+  "name": "PhoneKey23 \u2014 VPN Setup Guide",
   "short_name": "PhoneKey23",
   "description": "Install the PhoneKey23 setup guide and learn how to import a WireGuard VPN profile into the native Android app. The website itself does not connect a VPN.",
   "lang": "en",
@@ -9,13 +9,167 @@
   "display": "standalone",
   "background_color": "#10140f",
   "theme_color": "#10140f",
-  "categories": ["utilities", "security"],
+  "categories": [
+    "utilities",
+    "security"
+  ],
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    {"name": "Get a VPN profile", "url": "./#providers", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+    {
+      "name": "Get a VPN profile",
+      "short_name": "Providers",
+      "url": "./#providers",
+      "description": "Official WireGuard provider setup",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Check a WireGuard profile",
+      "short_name": "Check profile",
+      "url": "./tools/",
+      "description": "Inspect a configuration file privately",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Setup notes",
+      "short_name": "Notes",
+      "url": "./notes/",
+      "description": "Keep non-sensitive local setup notes",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Download Android app",
+      "short_name": "Download",
+      "url": "./#download",
+      "description": "Get the native VPN APK",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "dir": "ltr",
+  "orientation": "any",
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://tajoor621.github.io/PhoneKey23/manifest.webmanifest",
+      "id": "https://tajoor621.github.io/PhoneKey23/"
+    },
+    {
+      "platform": "android",
+      "id": "com.phonekey.vpn",
+      "url": "https://github.com/Tajoor621/PhoneKey23/releases"
+    }
+  ],
+  "display_override": [
+    "tabbed",
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "tab_strip": {
+    "new_tab_button": {
+      "url": "./tools/"
+    }
+  },
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  },
+  "file_handlers": [
+    {
+      "action": "./tools/",
+      "name": "Check a WireGuard configuration locally",
+      "accept": {
+        "text/plain": [
+          ".conf"
+        ]
+      }
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+phonekey",
+      "url": "./open/?command=%s"
+    }
+  ],
+  "share_target": {
+    "action": "./share/",
+    "method": "POST",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "edge_side_panel": {
+    "preferred_width": 480
+  },
+  "note_taking": {
+    "new_note_url": "./notes/"
+  },
+  "widgets": [
+    {
+      "name": "PhoneKey23 Quick Setup",
+      "description": "Open the provider guide or check a WireGuard profile. Does not show VPN connection status.",
+      "tag": "phonekey-setup",
+      "template": "phonekey-guide",
+      "ms_ac_template": "widgets/setup-template.json",
+      "data": "widgets/setup-data.json",
+      "type": "application/json",
+      "screenshots": [
+        {
+          "src": "screenshots/widget-preview.png",
+          "sizes": "600x400",
+          "type": "image/png",
+          "label": "Preview of the PhoneKey quick setup card"
+        }
+      ],
+      "auth": false,
+      "multiple": false
+    }
   ]
 }

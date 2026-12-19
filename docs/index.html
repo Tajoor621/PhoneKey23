@@ -59,6 +59,7 @@
   </script>
 </head>
 <body>
+  <div class="window-titlebar" aria-hidden="true">PhoneKey23 · VPN setup guide</div>
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
@@ -78,6 +79,8 @@
         <a href="#protocols">Protocols</a>
         <a href="#install">Install</a>
         <a href="#providers">Get a profile</a>
+        <a href="tools/">Check profile</a>
+        <a href="notes/">Notes</a>
         <a href="#limits">Limits</a>
         <a href="https://github.com/Tajoor621/PhoneKey23">Source</a>
       </nav>
@@ -181,6 +184,17 @@
         <p>In PhoneKey, select Profiles → Add profile, import the downloaded .conf or scan its QR code, and select that profile. Start the native VPN and wait for a real peer handshake. Start with a nearby region offered by your account; server availability and speed depend on the provider and network. Never share your private configuration or use a stranger’s key.</p>
         <p>For persistent protection, enable Android Always-on VPN and “Block connections without VPN”. This may temporarily block internet access during an outage; no VPN can guarantee uninterrupted connectivity.</p>
         <p><a href="activate/">Open PhoneKey on Android</a></p>
+      </div>
+    </section>
+
+    <section class="section" id="tools" aria-labelledby="tools-title">
+      <div class="wrap">
+        <div class="section-head"><h2 id="tools-title">Setup tools</h2><p>Check a profile locally, keep non-sensitive notes, and refresh the offline guide. These web tools never start a VPN.</p></div>
+        <div class="tool-grid">
+          <article class="tool-card"><h3>Profile checker</h3><p>Inspect a WireGuard .conf file without uploading it.</p><a class="button" href="tools/">Check profile</a></article>
+          <article class="tool-card"><h3>Setup notes</h3><p>Save non-sensitive notes in this browser.</p><a class="button" href="notes/">Open notes</a></article>
+          <article class="tool-card"><h3>Offline guide updates</h3><p>Refresh public setup pages, or enable background refresh on supported browsers.</p><div class="actions"><button class="button" type="button" id="refresh-guide">Refresh now</button><button class="button secondary" type="button" id="periodic-toggle" hidden>Enable periodic refresh</button></div><p id="refresh-status" role="status">The guide is available offline after installation.</p></article>
+        </div>
       </div>
     </section>
 
@@ -348,5 +362,6 @@
     </div>
   </footer>
   <script src="site.js"></script>
+  <script src="pwa-tools.js"></script>
 </body>
 </html>

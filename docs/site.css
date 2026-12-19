@@ -851,3 +851,30 @@ pre code {
 }
 
 [data-install-guide][hidden] { display: none; }
+
+/* Experimental installed-app features retain the ordinary responsive layout. */
+.window-titlebar { display: none; }
+@media (display-mode: window-controls-overlay) {
+  .window-titlebar {
+    display: flex; align-items: center; position: fixed; z-index: 20; top: 0;
+    left: env(titlebar-area-x, 0px); width: env(titlebar-area-width, 100%);
+    height: env(titlebar-area-height, 32px); padding: 0 .8rem;
+    background: var(--ink); color: var(--paper-dim); font-size: .85rem;
+    -webkit-app-region: drag; app-region: drag;
+  }
+  body { padding-top: env(titlebar-area-height, 32px); }
+}
+.tool-page { padding-block: 2rem 4rem; min-height: 70vh; }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.tool-card { border: 1px solid var(--line); border-radius: 1rem; background: var(--card); padding: 1.25rem; margin-bottom: 1rem; min-width: 0; }
+.tool-card h2, .tool-card h3 { margin-top: 0; }
+.tool-card label, .tool-card textarea, .tool-card input { display: block; width: 100%; margin-bottom: .75rem; color: var(--paper); }
+.tool-card input, .tool-card textarea { padding: .8rem; background: var(--ink); border: 1px solid var(--line); border-radius: .5rem; font: inherit; min-width: 0; }
+.tool-card textarea { resize: vertical; }
+.tool-card input::file-selector-button { border: none; padding: .6rem; margin-right: .5rem; border-radius: .4rem; color: var(--brass-ink); background: var(--brass); cursor: pointer; }
+.tool-card [role="status"] { overflow-wrap: anywhere; color: var(--paper-dim); }
+.tool-card [hidden], [hidden] { display: none !important; }
+@media (max-width: 480px) {
+  .tool-page { padding-block: 1rem 2rem; }
+  .tool-page .button { max-width: 100%; white-space: normal; }
+}
