@@ -378,10 +378,12 @@ function AddScreen({ onBack, onScan, onSaved, storeBrowser, onStoreBrowser }: { 
           }}
         >
           <Field label="Name" value={name} onChange={setName} />
+          <p className="text-sm text-muted">Single-peer form. Import or paste a config for additional peers.</p>
           <Field label="Private key" value={fields.privateKey} onChange={(value) => setFields({ ...fields, privateKey: value })} />
           <Field label="Address" value={fields.address} onChange={(value) => setFields({ ...fields, address: value })} />
           <Field label="DNS" value={fields.dns} onChange={(value) => setFields({ ...fields, dns: value })} />
           <Field label="MTU" value={fields.mtu} onChange={(value) => setFields({ ...fields, mtu: value })} />
+          <Field label="Listen port (optional)" value={fields.listenPort} onChange={(value) => setFields({ ...fields, listenPort: value })} />
           <Field label="Peer public key" value={fields.publicKey} onChange={(value) => setFields({ ...fields, publicKey: value })} />
           <Field label="Preshared key" value={fields.presharedKey} onChange={(value) => setFields({ ...fields, presharedKey: value })} />
           <Field label="Endpoint" value={fields.endpoint} onChange={(value) => setFields({ ...fields, endpoint: value })} />

@@ -27,7 +27,7 @@ Documentation hosts (`example.com`, `.invalid`, `.test`) and IPv4/IPv6 documenta
 ## What the Android app does
 
 - Foreground `VpnService` (`PhoneKeyVpnService`) driven by WireGuard `GoBackend`.
-- Profile import from a `.conf` file, a QR code, or a manual form. Edit, select, delete, show a QR, and export or import a JSON profile list.
+- Profile import from a `.conf` file, a QR code, pasted text, or a single-peer manual form with optional ListenPort. Import or paste multi-peer configs. Edit, select, delete, show a QR, and export or import a JSON profile list.
 - QR codes and JSON exports include private keys. Treat them as secrets.
 - Session time, upload and download rates, and byte totals after a confirmed handshake. Cancel a pending connection from the home screen or notification. A missing or disabled peer keepalive with a configured endpoint is set to 15 seconds in the runtime connection copy so idle clients can initiate a handshake; saved configs and exports are unchanged.
 - Notification actions, a Quick Settings tile, and optional auto-connect on launch or after boot (boot connect only if VPN permission was already granted).

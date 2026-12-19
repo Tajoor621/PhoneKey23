@@ -243,11 +243,13 @@ fun AddConfigScreen(
                 )
             }
             AddMode.Manual -> {
+                Text("Single-peer form. Import or paste a config for additional peers.")
                 Field("Name", name) { name = it }
                 Field("Private key", fields.privateKey) { fields = fields.copy(privateKey = it) }
                 Field("Address", fields.address) { fields = fields.copy(address = it) }
                 Field("DNS", fields.dns) { fields = fields.copy(dns = it) }
                 Field("MTU", fields.mtu, KeyboardType.Number) { fields = fields.copy(mtu = it) }
+                Field("Listen port (optional)", fields.listenPort, KeyboardType.Number) { fields = fields.copy(listenPort = it) }
                 Field("Peer public key", fields.publicKey) { fields = fields.copy(publicKey = it) }
                 Field("Preshared key", fields.presharedKey) { fields = fields.copy(presharedKey = it) }
                 Field("Endpoint", fields.endpoint) { fields = fields.copy(endpoint = it) }

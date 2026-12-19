@@ -82,3 +82,10 @@ test("G1 strips wg-quick directives without retaining shell commands", () => {
   assert.doesNotMatch(result.rawConfig, /(?:PreUp|PostUp|PreDown|PostDown|Table|SaveConfig)\s*=/i);
   assert.doesNotMatch(result.rawConfig, /iptables/);
 });
+
+test("G8 single-peer form supports ListenPort 0 through 65535", () => {
+  const fields = { ...EMPTY_FIELDS, privateKey, publicKey, address: "10.0.0.2/32", endpoint: "localhost:51820", listenPort: "0" };
+  assert.match(generateWireGuard("Home", fields).rawConfig, /ListenPort = 0/);
+  assert.match(generateWireGuard("Home", {...fields, listenPort: "65535"}).rawConfig, /ListenPort = 65535/);
+  assert.throws(() => generateWireGuard("Home", {...fields, listenPort: "65536"}), /ListenPort/);
+});

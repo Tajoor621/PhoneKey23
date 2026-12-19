@@ -14,6 +14,7 @@ data class WireGuardFields(
     val endpoint: String = "",
     val allowedIps: String = "0.0.0.0/0, ::/0",
     val keepalive: String = "25",
+    val listenPort: String = "",
 )
 
 object ConfigTexts {
@@ -131,6 +132,7 @@ object ConfigTexts {
             add("Address = $address")
             if (fields.dns.isNotBlank()) add("DNS = ${fields.dns.trim()}")
             if (fields.mtu.isNotBlank()) add("MTU = ${fields.mtu.trim()}")
+            if (fields.listenPort.isNotBlank()) add("ListenPort = ${fields.listenPort.trim()}")
             add("")
             add("[Peer]")
             add("PublicKey = $publicKey")

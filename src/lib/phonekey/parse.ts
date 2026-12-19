@@ -16,6 +16,7 @@ export interface WireGuardFields {
   address: string;
   dns: string;
   mtu: string;
+  listenPort: string;
   publicKey: string;
   presharedKey: string;
   endpoint: string;
@@ -28,6 +29,7 @@ export const EMPTY_FIELDS: WireGuardFields = {
   address: "",
   dns: "",
   mtu: "",
+  listenPort: "",
   publicKey: "",
   presharedKey: "",
   endpoint: "",
@@ -188,6 +190,7 @@ export function generateWireGuard(name: string, fields: WireGuardFields): VpnPro
   const lines = ["[Interface]", `PrivateKey = ${privateKey}`, `Address = ${address}`];
   if (fields.dns.trim()) lines.push(`DNS = ${fields.dns.trim()}`);
   if (fields.mtu.trim()) lines.push(`MTU = ${fields.mtu.trim()}`);
+  if (fields.listenPort.trim()) lines.push(`ListenPort = ${fields.listenPort.trim()}`);
   lines.push("", "[Peer]", `PublicKey = ${publicKey}`);
   if (fields.presharedKey.trim()) lines.push(`PresharedKey = ${fields.presharedKey.trim()}`);
   lines.push(`AllowedIPs = ${allowed}`);

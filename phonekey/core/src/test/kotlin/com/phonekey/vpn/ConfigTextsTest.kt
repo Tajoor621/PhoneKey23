@@ -29,6 +29,15 @@ class ConfigTextsTest {
     """.trimIndent()
 
     @Test
+    fun singlePeerFormSupportsListenPort() {
+        val key = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { 7 })
+        val fields = WireGuardFields(privateKey = key, publicKey = key, address = "10.0.0.2/32", listenPort = "0")
+        assertTrue(ConfigTexts.generateWireGuard("local", fields).getOrThrow().rawConfig.contains("ListenPort = 0"))
+        assertTrue(ConfigTexts.generateWireGuard("local", fields.copy(listenPort = "65535")).isSuccess)
+        assertTrue(ConfigTexts.generateWireGuard("local", fields.copy(listenPort = "65536")).isFailure)
+    }
+
+    @Test
     fun stripsWgQuickHooksFromSavedProfile() {
         val config = valid.replace("[Interface]", """
             [Interface]
