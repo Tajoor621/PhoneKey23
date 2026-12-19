@@ -5,6 +5,7 @@ package com.phonekey.vpn.data.store
  * Tests supply a fake. Implementations must not log plaintext keys.
  */
 interface ProfileSealer {
+    /** Always encrypt plaintext, even when it begins with the legacy prefix. */
     fun seal(plain: String): String
     fun open(stored: String): String
 }

@@ -19,6 +19,31 @@ import kotlin.test.assertTrue
 
 class ProfileRepositoryTest {
     @Test
+    fun prefixAtStartOfPlainConfigIsAlwaysSealedAndRoundTrips() {
+        val sealer = FakeSealer()
+        val plain = "pk1:\n" + SAMPLE
+        val profile = VpnProfile(name = "Prefix", protocol = Protocol.WIREGUARD, rawConfig = plain)
+        val document = ProfileDocuments.serialize(listOf(profile), emptyList(), sealer)
+        assertFalse(document.contains("PrivateKey"))
+        assertTrue(com.google.gson.JsonParser.parseString(document).asJsonArray[0].asJsonObject.get("rawConfig").isJsonObject)
+        assertEquals(plain, ProfileDocuments.parse(document, sealer).profiles.single().rawConfig)
+    }
+
+    @Test
+    fun legacyPrefixPlaintextIsMigratedRatherThanLost() = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("phonekey-prefix-migration").toFile()
+        val plain = "pk1:\n" + SAMPLE
+        val profile = VpnProfile(name = "Legacy prefix", protocol = Protocol.WIREGUARD, rawConfig = plain)
+        val file = File(dir, "profiles.json").apply { writeText(com.google.gson.Gson().toJson(listOf(profile))) }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val repo = ProfileRepository(file, scope, FakeSealer())
+        repo.awaitLoaded()
+        assertEquals(plain, repo.profiles.value.single().rawConfig)
+        assertFalse(file.readText().contains("PrivateKey"))
+        assertTrue(com.google.gson.JsonParser.parseString(file.readText()).asJsonArray[0].asJsonObject.get("rawConfig").isJsonObject)
+    }
+
+    @Test
     fun corruptEntryIsReportedAndPreserved() = runBlocking {
         val dir = java.nio.file.Files.createTempDirectory("phonekey-profiles").toFile()
         val file = File(dir, "profiles.json")
@@ -90,7 +115,6 @@ class ProfileRepositoryTest {
 
 private class FakeSealer : ProfileSealer {
     override fun seal(plain: String): String {
-        if (plain.startsWith(ProfileSealFormat.PREFIX)) return plain
         return ProfileSealFormat.PREFIX + Base64.getEncoder().encodeToString(plain.toByteArray())
     }
 

@@ -81,7 +81,7 @@ class ProfileRepository(
                 _profiles.value = parsed.profiles
                 _broken.value = parsed.broken
                 _error.value = parsed.error
-                if (!unreadableFile && preserved.isEmpty() && original != null && fileHasPlaintextConfig(original)) {
+                if (!unreadableFile && preserved.isEmpty() && original != null && parsed.needsMigration) {
                     writeUnlocked(parsed.profiles)
                 }
             }
@@ -94,10 +94,6 @@ class ProfileRepository(
             _loading.value = false
             loaded.complete(Unit)
         }
-    }
-
-    private fun fileHasPlaintextConfig(json: String): Boolean {
-        return Regex("\"rawConfig\"\\s*:\\s*\"(?!${Regex.escape(ProfileSealFormat.PREFIX)})").containsMatchIn(json)
     }
 
     private suspend fun mutate(block: (MutableList<VpnProfile>) -> Unit): Boolean {

@@ -16,7 +16,6 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class ProfileCipher : ProfileSealer {
     override fun seal(plain: String): String {
-        if (plain.startsWith(PREFIX)) return plain
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val iv = cipher.iv

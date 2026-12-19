@@ -33,6 +33,15 @@ class ConnectFlowTest {
     val compose = createComposeRule()
 
     @Test
+    fun prefixInPlaintextDoesNotBypassKeystoreEncryption() {
+        val cipher = ProfileCipher()
+        val plain = "pk1:plain text for a disposable test"
+        val stored = cipher.seal(plain)
+        assertTrue(stored != plain)
+        assertEquals(plain, cipher.open(stored))
+    }
+
+    @Test
     fun homeShowsOffUntilAProfileIsChosen() {
         compose.setContent {
             PhoneKeyTheme {
