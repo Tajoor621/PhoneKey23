@@ -71,7 +71,7 @@ test("worker precaches the guide, recovers offline, and leaves private/external 
     },
     caches: {
       open: async () => cache,
-      keys: async () => ["other-app", "phonekey23-guide-old", "phonekey23-guide-v2"],
+      keys: async () => ["other-app", "phonekey23-guide-old", "phonekey23-guide-v3"],
       delete: async name => { deleted.push(name); },
     },
     fetch: async req => {
@@ -184,4 +184,83 @@ test("local profile checker shows only structure and never the underlying privat
   assert.equal(result.textContent, "No configuration selected.");
   await launchConsumer({files:[{getFile:async () => ({name:"test.conf",size:2*1024*1024,text:async () => {throw Error("must not read");}})}]});
   assert.match(result.textContent, /no larger than 1 MB/);
+});
+
+test("setup notes reject configuration credentials and can save and clear ordinary notes", () => {
+  const fields = {};
+  const handlers = {};
+  const note = {value: ""};
+  const status = {textContent: ""};
+  const controls = { "setup-note": note, "note-status": status,
+    "save-note": {addEventListener: (_, fn) => {handlers.save = fn;}},
+    "clear-note": {addEventListener: (_, fn) => {handlers.clear = fn;}},
+  };
+  vm.runInNewContext(file("pwa-tools.js").toString(), {
+    URL, location: {href: scope + "notes/"},
+    document: {getElementById: id => controls[id] || null},
+    localStorage: {getItem: key => fields[key] ?? null, setItem: (key, value) => {fields[key] = value;}, removeItem: key => {delete fields[key];}},
+  });
+  note.value = "PrivateKey = SECRET";
+  handlers.save();
+  assert.match(status.textContent, /Remove credentials/);
+  assert.deepEqual(fields, {});
+  note.value = "Try a nearby region.";
+  handlers.save();
+  assert.equal(fields["phonekey23-setup-note-v1"], note.value);
+  handlers.clear();
+  assert.deepEqual(fields, {});
+  assert.equal(note.value, "");
+});
+
+test("protocol command and shared link are allowlisted and queries are cleared", () => {
+  const run = (path, nodes) => {
+    let cleared;
+    vm.runInNewContext(file("pwa-tools.js").toString(), {
+      URL, location: {href: scope + path, pathname: new URL(path, scope).pathname},
+      document: {getElementById: id => nodes[id] || null},
+      history: {replaceState: (_, __, url) => {cleared = url;}},
+    });
+    assert.ok(cleared && !cleared.includes("?"));
+  };
+  const command = {"command-title": {}, "command-status": {}, "command-link": {}};
+  run("open/?command=web%2Bphonekey%3Acheck", command);
+  assert.equal(command["command-link"].href, "../tools/");
+  const rejected = {"command-title": {}, "command-status": {}, "command-link": {}};
+  run("open/?command=https%3A%2F%2Fevil.example", rejected);
+  assert.match(rejected["command-status"].textContent, /Unsupported/);
+  const share = {"shared-result": {}, "shared-link": {hidden: true}};
+  run("share/?provider=octohide", share);
+  assert.equal(share["shared-link"].hidden, false);
+  assert.match(share["shared-link"].href, /^https:\/\/octohide\.com\/support\//);
+  const invalid = {"shared-result": {}, "shared-link": {hidden: true}};
+  run("share/?provider=https%3A%2F%2Fevil.example", invalid);
+  assert.equal(invalid["shared-link"].hidden, true);
+});
+
+test("manifest screenshots are actual correctly sized JPEG files in both form factors", () => {
+  function jpegSize(buffer) {
+    assert.equal(buffer.readUInt16BE(0), 0xffd8);
+    let pos = 2;
+    while (pos < buffer.length - 8) {
+      assert.equal(buffer[pos], 0xff);
+      while (buffer[pos] === 0xff) pos++;
+      const marker = buffer[pos++];
+      const length = buffer.readUInt16BE(pos);
+      if ([0xc0, 0xc1, 0xc2, 0xc3].includes(marker)) {
+        return [buffer.readUInt16BE(pos + 5), buffer.readUInt16BE(pos + 3)];
+      }
+      assert.ok(length >= 2);
+      pos += length;
+    }
+    throw Error("No JPEG frame header");
+  }
+  assert.deepEqual(manifest.screenshots.map(s => s.form_factor).sort(), ["narrow", "wide"]);
+  for (const screenshot of manifest.screenshots) {
+    const [width, height] = jpegSize(file(screenshot.src));
+    assert.equal(screenshot.sizes, width + "x" + height);
+    assert.equal(screenshot.type, "image/jpeg");
+    assert.ok(Math.min(width, height) >= 320);
+    assert.ok(Math.max(width, height) / Math.min(width, height) <= 2.3);
+    assert.equal(screenshot.form_factor, width > height ? "wide" : "narrow");
+  }
 });

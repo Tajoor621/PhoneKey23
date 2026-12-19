@@ -171,5 +171,21 @@
       "auth": false,
       "multiple": false
     }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/phonekey-wide.jpg",
+      "sizes": "1348x926",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "PhoneKey23 setup and download guide on desktop"
+    },
+    {
+      "src": "screenshots/phonekey-narrow.jpg",
+      "sizes": "390x720",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "PhoneKey23 local profile checker at mobile viewport width"
+    }
   ]
 }

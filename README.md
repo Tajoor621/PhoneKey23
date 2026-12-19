@@ -54,6 +54,14 @@ Import the exported file or QR code on your phone, select the profile, approve A
 
 The Pages web app manifest, PNG icons and service worker make the setup guide installable/offline after its first successful load. They do not turn an installed web app or PWABuilder wrapper into a device VPN. The native APK is required.
 
+## Progressive web app features
+
+The GitHub Pages companion is installable and works offline with a scoped, versioned content cache. It supports four home-screen shortcuts; local configuration structure checking via file picker and desktop file association; custom `web+phonekey:` setup commands; a share target for known public VPN provider guide links; non-sensitive setup notes kept locally; responsive Edge sidebar, window-controls overlay and tabbed display where supported; a Windows setup widget with public guide/checker actions; a single-window launch preference; and optional/background public-guide refresh. See [the setup tools](https://tajoor621.github.io/PhoneKey23/#tools).
+
+The web checker never uploads or persists config files, prints no private keys, and cannot verify a remote peer or connect a VPN. The share target accepts only recognized public guide URLs and discards submitted content; never share private configs or credentials. Notes are unencrypted browser data. The native APK remains the only device VPN.
+
+PWABuilder quality target: over 40/46 with zero required errors and real browser functionality. Keep actual desktop/mobile screenshots, correct image dimensions and valid in-scope routes. Browser/OS support for advanced capabilities varies. No IARC rating ID is declared without an official certificate; no scope extensions without a controlled, verified additional origin; no Web Push without an opt-in backend and VAPID infrastructure. The native Android package is distributed on GitHub, not represented as a published Play Store listing. The related-app metadata includes the self-PWA and the actual Android package/release URL; arbitrary Android platform discovery is not guaranteed.
+
 ## Download and install
 
 1. Open [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases). Choose the newest successful 1.2.2 (or newer) QA prerelease named `debug-v…`, or use the existing [release 1.2.0](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0).

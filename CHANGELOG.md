@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2 — Pages manifest enhancement
+
+- Expand web app manifest metadata and add genuine in-scope local file checking, notes, public-link share target, protocol actions, install shortcuts, launch/display preferences, Windows widget and Edge sidebar.
+- Add locally executed background/periodic sync to refresh public offline guide pages; keep private VPN data out of caches and network requests.
+- Record the PWABuilder quality target and limitations. No invented rating IDs, external origin associations, or push infrastructure.
+
 ## 1.2.2
 
 - Add an installable GitHub Pages setup guide with scoped web manifest, raster app icons, and static-only offline caching.

@@ -1,6 +1,6 @@
 // Offline setup companion: never intercept VPN traffic or cache private files.
 const PREFIX = "phonekey23-guide-";
-const CACHE = PREFIX + "v2";
+const CACHE = PREFIX + "v3";
 const ROOT = new URL(self.registration.scope);
 const TAG = "phonekey23-refresh-public-guide";
 const STATIC = [
@@ -10,7 +10,7 @@ const STATIC = [
   "site.css", "site.js", "pwa-tools.js", "manifest.webmanifest", "favicon.svg",
   "apple-touch-icon.png", "fonts/fraunces.ttf", "fonts/outfit.ttf",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png",
-  "screenshots/widget-preview.png",
+  "screenshots/phonekey-wide.jpg", "screenshots/phonekey-narrow.jpg", "screenshots/widget-preview.png",
   "widgets/setup-template.json", "widgets/setup-data.json",
 ].map(path => new URL(path, ROOT).href);
 const ALLOWED = new Set(STATIC);
