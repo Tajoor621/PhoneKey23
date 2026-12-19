@@ -16,3 +16,7 @@ captures/
 *.p12
 *.conf
 phonekey-profiles*.json
+
+profiles*.json
+.env
+.env.*

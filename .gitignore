@@ -13,3 +13,12 @@ public/phonekey-source.zip
 .grok/preview.log
 .grok/favicon-preview.html
 .grok/favicon-preview.png
+
+# Private device profiles and signing material — apply at every depth.
+*.conf
+*.jks
+*.keystore
+*.p12
+local.properties
+profiles*.json
+phonekey-profiles*.json
