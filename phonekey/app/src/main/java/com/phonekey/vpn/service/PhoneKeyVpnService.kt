@@ -150,8 +150,9 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
 
     @Synchronized
     fun releaseBlackhole() {
-        blackhole?.close()
+        val held = blackhole
         blackhole = null
+        runCatching { held?.close() }
     }
 
     private fun stopQuietly() {

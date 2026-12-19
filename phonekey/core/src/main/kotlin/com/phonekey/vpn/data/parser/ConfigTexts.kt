@@ -172,6 +172,16 @@ object ConfigTexts {
         return interfaceHeader.replace(text) { "${it.value}\n$line" }
     }
 
+    /** Canonical local comparison; contains private keys, so never persist or log it.
+     * A provider may reuse the same server public key across different client
+     * configs; comparing only that key would lose legitimate profiles. */
+    fun configIdentity(configText: String): String = parseSections(configText)
+        .joinToString("\n") { section ->
+            "[${section.name.lowercase()}]\n" + section.entries.joinToString("\n") {
+                "${it.first.lowercase()}=${it.second.trim()}"
+            }
+        }
+
     fun peerPublicKey(configText: String): String? {
         val peer = parseSections(configText).firstOrNull { it.name.equals("Peer", ignoreCase = true) } ?: return null
         return peer.value("PublicKey")?.trim()?.ifBlank { null }
@@ -179,16 +189,21 @@ object ConfigTexts {
 
     private fun importWireGuard(raw: String, suggestedName: String?): Result<VpnProfile> {
         val sections = parseSections(raw)
-        val iface = sections.firstOrNull { it.name.equals("Interface", ignoreCase = true) }
-            ?: return Result.failure(IllegalArgumentException("WireGuard config is missing [Interface]."))
+        val interfaces = sections.filter { it.name.equals("Interface", ignoreCase = true) }
+        if (interfaces.size != 1) return Result.failure(IllegalArgumentException("WireGuard config requires exactly one [Interface]."))
+        val iface = interfaces.single()
         val peers = sections.filter { it.name.equals("Peer", ignoreCase = true) }
         if (peers.isEmpty()) return Result.failure(IllegalArgumentException("WireGuard config is missing [Peer]."))
         val privateKey = iface.value("PrivateKey").orEmpty()
         val address = iface.value("Address").orEmpty()
         fun invalid(message: String) = Result.failure<VpnProfile>(IllegalArgumentException(message))
+        if (iface.hasRepeated("PrivateKey") || iface.hasRepeated("MTU") || iface.hasRepeated("ListenPort"))
+            return invalid("Interface contains a repeated singleton setting.")
         if (!isPlausibleKey(privateKey)) return invalid("Interface private key is missing or not a WireGuard key.")
         if (address.isBlank()) return invalid("Interface address is missing.")
         for (peer in peers) {
+            if (listOf("PublicKey", "PresharedKey", "Endpoint", "PersistentKeepalive").any(peer::hasRepeated))
+                return invalid("Peer contains a repeated singleton setting.")
             if (!isPlausibleKey(peer.value("PublicKey").orEmpty())) return invalid("Peer public key is missing or not a WireGuard key.")
             if (peer.value("AllowedIPs").isNullOrBlank()) return invalid("Peer AllowedIPs is missing.")
             val endpoint = peer.value("Endpoint")
@@ -245,6 +260,7 @@ object ConfigTexts {
     }
 
     private data class Section(val name: String, val entries: List<Pair<String, String>>) {
+        fun hasRepeated(key: String): Boolean = entries.count { it.first.equals(key, ignoreCase = true) } > 1
         fun value(key: String): String? =
             entries.firstOrNull { it.first.equals(key, ignoreCase = true) }?.second
     }

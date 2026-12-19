@@ -10,6 +10,7 @@ import com.phonekey.vpn.domain.engine.EngineOptions
 import com.phonekey.vpn.domain.engine.TunnelRuntime
 import com.phonekey.vpn.domain.engine.VpnEngine
 import com.phonekey.vpn.domain.engine.WakeHandle
+import com.phonekey.vpn.domain.model.AppSettings
 import com.phonekey.vpn.domain.model.Protocol
 import com.phonekey.vpn.domain.model.ProtocolPolicy
 import com.phonekey.vpn.domain.model.Session
@@ -57,6 +58,19 @@ class VpnRepository(
     @Volatile private var publishedGeneration = 0
     private var activeEngine: VpnEngine? = null
     private var pollJob: Job? = null
+    private var lastConnectionSettings: AppSettings? = null
+
+    private suspend fun connectionSettings(recovering: Boolean): AppSettings {
+        return try {
+            settings.snapshot().also { lastConnectionSettings = it }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            // During an outage, keep the last successfully read recovery
+            // policy. A settings I/O failure must not silently drop the block.
+            if (recovering) lastConnectionSettings ?: throw error else throw error
+        }
+    }
 
     fun connectSelected(serviceAlreadyUp: Boolean = false) {
         val token = stops.value
@@ -111,7 +125,7 @@ class VpnRepository(
                 (expectedGeneration == null && machine.session.reconnecting)
             ) return
 
-            val prefs = settings.snapshot()
+            val prefs = connectionSettings(expectedGeneration != null)
             if (expectedGeneration != null && !prefs.autoReconnect && !prefs.killSwitch) {
                 runtime.releaseBlackhole()
                 runtime.stopService()
@@ -250,7 +264,7 @@ class VpnRepository(
     private suspend fun handleDown(profileId: String, generation: Int, token: Int) {
         val decision = gate.withLock {
             if (stopped(token) || !machine.isCurrent(generation)) return@withLock null
-            val prefs = settings.snapshot()
+            val prefs = connectionSettings(recovering = true)
             val down = machine.onTunnelDown(profileId, prefs.killSwitch, false, prefs.autoReconnect) ?: return@withLock null
             stopPolling()
             publish()

@@ -77,6 +77,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         val backStack by nav.currentBackStackEntryAsState()
         val route = backStack?.destination?.route ?: "home"
         var pendingConnect by rememberSaveable { mutableStateOf(false) }
+        var pendingLocalNetwork by rememberSaveable { mutableStateOf(false) }
         var qrProfile by remember { mutableStateOf<VpnProfile?>(null) }
         var deleteProfile by remember { mutableStateOf<VpnProfile?>(null) }
         var askedLaunchConnect by rememberSaveable { mutableStateOf(false) }
@@ -100,6 +101,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
             }
         }
         val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            pendingLocalNetwork = false
             if (!granted && needsLocalNetwork()) {
                 vm.note("Local network access is required for this profile’s LAN server.")
             } else {
@@ -143,12 +145,14 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         }
 
         fun connect() {
+            if (pendingConnect || pendingLocalNetwork) return
             if (
                 Build.VERSION.SDK_INT >= 37 &&
                 needsLocalNetwork() &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
+                pendingLocalNetwork = true
                 localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                 return
             }

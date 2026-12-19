@@ -42,6 +42,10 @@ class AppOnBootReceiver : BroadcastReceiver() {
                 } catch (_: Exception) {
                     notifyNeedsTap(app)
                 }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // No trusted selected profile/settings: do not start a tunnel.
             } finally {
                 pending.finish()
             }

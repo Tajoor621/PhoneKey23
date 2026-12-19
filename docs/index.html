@@ -29,7 +29,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="stylesheet" href="site.css" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; script-src 'self' 'sha256-LsG31BkirZP4KY/nQgG+x1vq3K7q36pCsFBIfZx7ULw='; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; script-src 'self' 'sha256-tfFHRTv33VkIbr90cmlW8PZa5pptvA+L+g6Xygja+H0='; base-uri 'self'; form-action 'none'; object-src 'none'" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -38,7 +38,7 @@
     "alternateName": ["PhoneKey", "Chaabi jo aapko Jorhy Apno sy"],
     "applicationCategory": "SecurityApplication",
     "operatingSystem": "Android 7.0 through Android 17",
-    "softwareVersion": "1.2.2",
+    "softwareVersion": "1.2.3",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "isAccessibleForFree": true,
     "offers": {
@@ -133,7 +133,7 @@
       <ul class="spec">
         <li><span>Package</span><strong>com.phonekey.vpn</strong></li>
         <li><span>Android</span><strong>7.0–17 (API 24–37)</strong></li>
-        <li><span>Version</span><strong>1.2.2 source</strong></li>
+        <li><span>Version</span><strong>1.2.3 source</strong></li>
         <li><span>License</span><strong>Apache-2.0</strong></li>
       </ul>
     </section>
@@ -145,7 +145,7 @@
           <p>The app is the client. The server is yours. Without a working WireGuard endpoint and a valid peer, PhoneKey23 has nothing to connect to.</p>
         </div>
         <ol class="steps">
-          <li><b>01</b><div><strong>Install the Android APK.</strong> Find the newest passing <a href="https://github.com/Tajoor621/PhoneKey23/releases">debug QA prerelease</a> (1.2.2 or newer), or use the existing <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0">Release 1.2.0</a> attaches <a href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"><code>app-debug.apk</code></a>, a debug-signed test build for Android 7.0 through Android 17. It is not a Play Store package and it is not the signed production file. A signed <code>PhoneKey23-release.apk</code> is published only when the release signing secrets are configured. The older <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2">v1.0.2</a> file needs Android 8.0 and uses a different debug certificate, so it will not update in place.</div></li>
+          <li><b>01</b><div><strong>Install the Android APK.</strong> Find the newest passing <a href="https://github.com/Tajoor621/PhoneKey23/releases">debug QA prerelease</a> (1.2.3 or newer), or use the existing <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0">Release 1.2.0</a>, which attaches <a href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"><code>app-debug.apk</code></a>, a debug-signed test build for Android 7.0 through Android 17. It is not a Play Store package and it is not the signed production file. A signed <code>PhoneKey23-release.apk</code> is published only when the release signing secrets are configured. The older <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2">v1.0.2</a> file needs Android 8.0 and uses a different debug certificate, so it will not update in place.</div></li>
           <li><b>02</b><div><strong>Bring a real WireGuard profile.</strong> Get a <code>.conf</code> from your own server or from a provider that gives you WireGuard, not from this project. Placeholder hosts such as <code>example.com</code> and documentation addresses are rejected.</div></li>
           <li><b>03</b><div><strong>Import it on the phone.</strong> Use the file picker, scan the profile QR code, or type the keys into the form. Then pick that profile.</div></li>
           <li><b>04</b><div><strong>Approve Android’s VPN prompt and connect.</strong> The app reports connected only after a WireGuard peer handshake. If none arrives within 25 seconds, it stays disconnected and tells you to check the endpoint, keys, UDP port, and server. Tap the power control to cancel the attempt.</div></li>
@@ -343,7 +343,7 @@
           </details>
           <details>
             <summary>Which Android versions are supported?</summary>
-            <p>Source version 1.2.2 and the existing 1.2.0 build target Android 7.0 (API 24) through Android 17 (API 37). The WireGuard library cannot install on anything older than Android 7.0. The test APK on release 1.2.0 is that build. It is debug-signed. The older v1.0.2 file needs Android 8.0. The package id is <code>com.phonekey.vpn</code>. The installed app opens from <code>phonekey://activate</code> only. This site is not a verified Android App Link.</p>
+            <p>Source version 1.2.3 and the existing 1.2.0 build target Android 7.0 (API 24) through Android 17 (API 37). The WireGuard library cannot install on anything older than Android 7.0. The test APK on release 1.2.0 is that build. It is debug-signed. The older v1.0.2 file needs Android 8.0. The package id is <code>com.phonekey.vpn</code>. The installed app opens from <code>phonekey://activate</code> only. This site is not a verified Android App Link.</p>
           </details>
         </div>
       </div>

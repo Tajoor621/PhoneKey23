@@ -43,5 +43,17 @@ test("bundle import skips duplicates and rejects malformed input", () => {
   assert.equal(imported.skipped, 1);
   assert.equal(imported.failed, 1);
   assert.throws(() => importProfileBundle("null", []), /not a PhoneKey/);
-  assert.equal(importProfileBundle(bundle, [publicKey]).imported, 0);
+  assert.equal(importProfileBundle(bundle, [profile]).imported, 0);
+});
+
+test("rejects conflicting singleton settings and keeps distinct configurations sharing a server key", () => {
+  assert.throws(() => importConfig(profile + "Endpoint = 203.0.113.1:51820"), /repeated/);
+  assert.throws(() => importConfig(profile + "[Interface]\nAddress = 10.0.1.1/32"), /exactly one/);
+  const other = profile.replace("10.0.0.2", "10.0.0.3");
+  const equivalent = profile.replace("Address = ", "ADDRESS= ") + "# comment";
+  const bundle = JSON.stringify({phonekey: 1, profiles: [profile, other, equivalent].map(rawConfig => ({rawConfig}))});
+  const result = importProfileBundle(bundle, []);
+  assert.equal(result.imported, 2);
+  assert.equal(result.skipped, 1);
+  assert.equal(importProfileBundle(bundle, [profile]).profiles[0].address, "10.0.0.3/32");
 });

@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,7 @@ class QuickTileService : TileService() {
                 app.container.vpnRepository.session,
                 app.container.settingsRepository.settings,
             ) { session, settings -> session to settings.selectedProfileId }
+                .catch { /* Settings unavailable: keep the last tile state. */ }
                 .collect { (session, selectedId) ->
                     val tile = qsTile ?: return@collect
                     tile.state = when {
@@ -77,7 +79,14 @@ class QuickTileService : TileService() {
         }
         // Listening scope is cancelled as soon as the panel closes. Keep this on the app scope.
         app.container.appScope.launch(Dispatchers.Main.immediate) {
-            val selected = app.container.settingsRepository.snapshot().selectedProfileId
+            val selected = try {
+                app.container.settingsRepository.snapshot().selectedProfileId
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                openApp()
+                return@launch
+            }
             if (selected == null) {
                 openApp()
                 return@launch

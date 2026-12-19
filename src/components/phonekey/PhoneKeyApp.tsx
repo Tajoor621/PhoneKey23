@@ -116,7 +116,7 @@ export function PhoneKeyApp() {
           />
         )}
       </main>
-      {banner && showNav && (
+      {banner && (
         <p className="border-t border-line bg-card-2 px-5 py-3 text-sm" role="status">
           {banner}
         </p>
@@ -217,14 +217,14 @@ function HomeScreen({
         </p>
       )}
       <a
-        href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"
+        href="https://github.com/Tajoor621/PhoneKey23/releases"
         className="mt-5 flex h-12 w-full max-w-sm items-center justify-center gap-2 rounded-2xl bg-brass font-semibold text-brass-ink"
       >
         <Download className="size-5" aria-hidden="true" />
-        Install Android app
+        Download Android app
       </a>
       <p className="mt-2 max-w-sm text-center text-xs text-muted">
-        Test build 1.2.0, debug-signed. It installs on Android 7.0 through Android 17. It will not replace an older install if the certificate differs, so export profiles first. The tunnel starts only after Android’s VPN permission and a real handshake.
+        Choose the newest passing QA build on GitHub Releases. Debug-signed builds support Android 7.0 through Android 17; export profiles first if the certificate differs. The tunnel starts only after Android’s VPN permission and a real handshake.
       </p>
       <div className="mt-auto w-full pt-8">
         <button type="button" onClick={onChoose} className="w-full rounded-2xl bg-card p-4 text-left">
@@ -336,7 +336,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
           <Choice label="WireGuard form" icon={<KeyRound className="size-5" />} onClick={() => setMode("manual")} />
           <Choice label="Paste WireGuard config" icon={<Plus className="size-5" />} onClick={() => setMode("paste")} />
           <p className="text-sm text-muted">
-            PhoneKey has no bundled server. Documentation addresses such as 203.0.113.1 are refused. Xray and SSTP are not implemented.
+            PhoneKey has no bundled server. Use the native Android app for private keys; this browser companion stores profiles in unencrypted local storage. Documentation addresses are refused. Xray and SSTP are not implemented.
           </p>
           <input
             ref={fileRef}
@@ -354,7 +354,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
               void file.text().then((text) => {
                 const stem = file.name.replace(/\.[^.]+$/, "");
                 if (usePhoneKey.getState().importText(text, stem)) onSaved();
-              });
+              }).catch(() => usePhoneKey.setState({banner: "Could not read the selected file."}));
             }}
           />
         </div>
@@ -520,7 +520,7 @@ function SettingsScreen({ settings }: { settings: AppSettings }) {
       </div>
       <h3 className="mt-8 font-semibold">Profiles file</h3>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        Export is JSON and includes private keys. On Android the same list is encrypted with the keystore before it is written to disk.
+        Browser profiles are stored in unencrypted local storage. Use test configs here; for private VPN keys, import directly into the native Android app. JSON exports include private keys.
       </p>
       <button
         type="button"
@@ -539,7 +539,12 @@ function SettingsScreen({ settings }: { settings: AppSettings }) {
             const file = event.target.files?.[0];
             event.target.value = "";
             if (!file) return;
-            void file.text().then((text) => usePhoneKey.getState().importBundle(text));
+            if (file.size > 1_000_000) {
+              usePhoneKey.setState({banner: "That file is larger than 1 MB."});
+              return;
+            }
+            void file.text().then((text) => usePhoneKey.getState().importBundle(text))
+              .catch(() => usePhoneKey.setState({banner: "Could not read the selected file."}));
           }}
         />
       </label>
@@ -548,17 +553,17 @@ function SettingsScreen({ settings }: { settings: AppSettings }) {
         PhoneKey is free. No ads. No subscriptions. No accounts. No analytics. WireGuard is the only working protocol. Xray and SSTP are not implemented.
       </p>
       <a
-        href="https://github.com/Tajoor621/PhoneKey23/archive/refs/tags/v1.2.0.zip"
+        href="https://github.com/Tajoor621/PhoneKey23/archive/refs/heads/main.zip"
         className="mt-4 flex h-12 items-center justify-center gap-2 rounded-2xl border border-line font-semibold"
       >
         <Download className="size-5" aria-hidden="true" />
-        Source archive (v1.2.0)
+        Current source archive
       </a>
       <a
-        href="https://github.com/Tajoor621/PhoneKey23/releases/latest"
+        href="https://github.com/Tajoor621/PhoneKey23/releases"
         className="mt-3 flex h-12 items-center justify-center rounded-2xl border border-line font-semibold"
       >
-        Latest GitHub release
+        All GitHub releases
       </a>
     </div>
   );
@@ -734,15 +739,21 @@ function QrScanner({ onClose, onText }: { onClose: () => void; onText: (text: st
         }
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         const video = videoRef.current;
-        if (stopped || !video || !context) return;
+        if (stopped || !video || !context) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         video.srcObject = stream;
         await video.play();
-        const tick = () => {
+        let lastScan = 0;
+        const tick = (now: number) => {
           if (stopped || !videoRef.current) return;
-          if (videoRef.current.readyState >= 2 && videoRef.current.videoWidth > 0) {
-            canvas.width = videoRef.current.videoWidth;
-            canvas.height = videoRef.current.videoHeight;
-            context.drawImage(videoRef.current, 0, 0);
+          if (now - lastScan >= 100 && videoRef.current.readyState >= 2 && videoRef.current.videoWidth > 0) {
+            lastScan = now;
+            const scale = Math.min(1, 960 / Math.max(videoRef.current.videoWidth, videoRef.current.videoHeight));
+            canvas.width = Math.max(1, Math.round(videoRef.current.videoWidth * scale));
+            canvas.height = Math.max(1, Math.round(videoRef.current.videoHeight * scale));
+            context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
             const frame = context.getImageData(0, 0, canvas.width, canvas.height);
             const code = jsQR(frame.data, frame.width, frame.height);
             if (code?.data) {
@@ -754,6 +765,7 @@ function QrScanner({ onClose, onText }: { onClose: () => void; onText: (text: st
         };
         raf = requestAnimationFrame(tick);
       } catch (caught) {
+        stream?.getTracks().forEach((track) => track.stop());
         if (!stopped) {
           setError(caught instanceof Error ? caught.message : "Camera permission is required to scan a code.");
         }
@@ -792,7 +804,7 @@ function QrScanner({ onClose, onText }: { onClose: () => void; onText: (text: st
                 return;
               }
               onText(text);
-            });
+            }).catch(() => setError("Could not open the selected image."));
           }}
         />
       </label>
@@ -801,13 +813,19 @@ function QrScanner({ onClose, onText }: { onClose: () => void; onText: (text: st
 }
 
 async function decodeQrFile(file: File): Promise<string | null> {
+  if (file.size > 20_000_000) throw new Error("Image too large");
   const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  context.drawImage(bitmap, 0, 0);
-  const frame = context.getImageData(0, 0, canvas.width, canvas.height);
-  return jsQR(frame.data, frame.width, frame.height)?.data ?? null;
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(frame.data, frame.width, frame.height)?.data ?? null;
+  } finally {
+    bitmap.close();
+  }
 }

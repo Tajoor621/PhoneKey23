@@ -6,7 +6,6 @@ import {
   importConfig,
   importProfileBundle,
   isDocumentationEndpoint,
-  peerPublicKey,
   type Protocol,
   type VpnProfile,
   type WireGuardFields,
@@ -104,6 +103,7 @@ export const usePhoneKey = create<PhoneKeyState>()(
 
       const remember = (profile: VpnProfile) => {
         set((state) => ({
+          session: emptySession(),
           profiles: [profile, ...state.profiles.filter((item) => item.id !== profile.id)],
           settings: { ...state.settings, selectedProfileId: profile.id },
         }));
@@ -116,7 +116,7 @@ export const usePhoneKey = create<PhoneKeyState>()(
         session: emptySession(),
         banner: null,
         dismissBanner: () => set({ banner: null }),
-        select: (id) => set((state) => ({ settings: { ...state.settings, selectedProfileId: id } })),
+        select: (id) => set((state) => ({ session: emptySession(), settings: { ...state.settings, selectedProfileId: id } })),
         remove: (id) => {
           const current = get();
           if (current.session.profileId === id) {
@@ -161,6 +161,7 @@ export const usePhoneKey = create<PhoneKeyState>()(
               return true;
             }
             const existing = get().profiles.find((profile) => profile.id === id);
+            if (!existing) throw new Error("This profile no longer exists.");
             const next: VpnProfile = {
               ...parsed,
               id,
@@ -169,6 +170,7 @@ export const usePhoneKey = create<PhoneKeyState>()(
               updatedAt: Date.now(),
             };
             set((state) => ({
+              session: emptySession(),
               profiles: state.profiles.map((profile) => (profile.id === id ? next : profile)),
               settings: { ...state.settings, selectedProfileId: id },
             }));
@@ -184,11 +186,11 @@ export const usePhoneKey = create<PhoneKeyState>()(
         importBundle: (text: string) => {
           try {
             const existing = get()
-              .profiles.map((profile) => peerPublicKey(profile.rawConfig))
-              .filter((key): key is string => Boolean(key));
+              .profiles.map((profile) => profile.rawConfig);
             const report = importProfileBundle(text, existing);
             if (report.profiles.length > 0) {
               set((state) => ({
+                session: emptySession(),
                 profiles: [...report.profiles, ...state.profiles],
                 settings: {
                   ...state.settings,

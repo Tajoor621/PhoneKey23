@@ -189,12 +189,11 @@ fun SettingsScreen(
                                 Checkbox(
                                     checked = checked,
                                     onCheckedChange = { on ->
-                                        val next = if (on) {
-                                            settings.splitTunnelPackages + app.packageName
-                                        } else {
-                                            settings.splitTunnelPackages - app.packageName
+                                        onChange { current ->
+                                            val next = if (on) current.splitTunnelPackages + app.packageName
+                                            else current.splitTunnelPackages - app.packageName
+                                            current.copy(splitTunnelPackages = next.distinct())
                                         }
-                                        onChange { it.copy(splitTunnelPackages = next.distinct()) }
                                     },
                                 )
                                 Column {

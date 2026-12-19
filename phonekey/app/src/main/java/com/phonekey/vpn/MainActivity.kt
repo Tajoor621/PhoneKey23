@@ -17,10 +17,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (intent?.action == PhoneKeyVpnService.ACTION_CONNECT) connectTick++
+        connectTick = savedInstanceState?.getInt("connectTick") ?: 0
+        if (savedInstanceState == null && intent?.action == PhoneKeyVpnService.ACTION_CONNECT) connectTick++
         setContent {
             PhoneKeyRoot(connectTick = connectTick)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("connectTick", connectTick)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {

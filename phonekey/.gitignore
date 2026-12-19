@@ -9,3 +9,10 @@ captures/
 *.aab
 *.ap_
 .externalNativeBuild/
+
+# Signing credentials and WireGuard profiles are private device data.
+*.jks
+*.keystore
+*.p12
+*.conf
+phonekey-profiles*.json

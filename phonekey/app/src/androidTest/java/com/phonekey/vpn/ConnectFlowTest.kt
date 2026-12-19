@@ -6,6 +6,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import android.content.Intent
+import android.net.VpnService
+import androidx.test.platform.app.InstrumentationRegistry
+import com.phonekey.vpn.data.store.ProfileCipher
+import com.phonekey.vpn.service.PhoneKeyVpnService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.phonekey.vpn.domain.model.Session
 import com.phonekey.vpn.domain.model.TunnelStatus
@@ -57,6 +64,31 @@ class ConnectFlowTest {
         compose.onNodeWithText("Tap to cancel").assertIsDisplayed()
         compose.onNodeWithContentDescription("Disconnect").performClick()
         compose.runOnIdle { assertTrue(cancelled) }
+    }
+
+    @Test
+    fun platformKeystoreRoundTrip() {
+        val cipher = ProfileCipher()
+        val plain = "synthetic profile data"
+        val first = cipher.seal(plain)
+        val second = cipher.seal(plain)
+        assertTrue(first.startsWith(ProfileCipher.PREFIX))
+        assertNotEquals(plain, first)
+        assertNotEquals(first, second)
+        assertEquals(plain, cipher.open(first))
+        assertEquals(plain, cipher.open(second))
+    }
+
+    @Test
+    fun manifestDeclaresOnlyPhoneKeyVpnService() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val services = context.packageManager.queryIntentServices(
+            Intent(VpnService.SERVICE_INTERFACE).setPackage(context.packageName), 0,
+        )
+        assertEquals(1, services.size)
+        assertEquals(PhoneKeyVpnService::class.java.name, services.single().serviceInfo.name)
+        assertEquals("android.permission.BIND_VPN_SERVICE", services.single().serviceInfo.permission)
     }
 
     @Test

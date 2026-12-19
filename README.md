@@ -9,7 +9,7 @@ PhoneKey23 is a native Android WireGuard VPN client. It is free software: no ads
 - Android package: `com.phonekey.vpn`
 - In-app name: PhoneKey
 - Android minimum: API 24 (Android 7.0), target API 37 (Android 17)
-- Current source version: 1.2.2
+- Current source version: 1.2.3
 - Build: Kotlin, Jetpack Compose, JDK 17
 - Project page: [PhoneKey23](https://tajoor621.github.io/PhoneKey23/)
 - APK and source archive: [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases)
@@ -64,7 +64,7 @@ PWABuilder quality target: over 40/46 with zero required errors and real browser
 
 ## Download and install
 
-1. Open [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases). Choose the newest successful 1.2.2 (or newer) QA prerelease named `debug-v…`, or use the existing [release 1.2.0](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0).
+1. Open [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases). Choose the newest successful 1.2.3 (or newer) QA prerelease named `debug-v…`, or use the existing [release 1.2.0](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0).
 2. Download `app-debug.apk`. It is a debug-signed test build, `minSdk` 24, for Android 7.0 through Android 17. The [Android CI runs](https://github.com/Tajoor621/PhoneKey23/actions/workflows/android.yml) also provide the debug artifact; pick a passing run. It is not the signed production file. A signed `PhoneKey23-release.apk` is published only when the release signing secrets are present.
 3. An APK with a different signing certificate will not install over the [v1.0.2](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2) debug build when the certificates differ. Export profiles before uninstalling. Keystore-encrypted data can become unrecoverable.
 4. Open PhoneKey, import a valid WireGuard `.conf` or scan its QR code, approve the VPN permission, and connect. “Connected” means a peer handshake was confirmed. If none arrives within 25 seconds, the app stays disconnected.
@@ -99,7 +99,7 @@ docs/         GitHub Pages project site. Information and download only.
 src/          Browser profile companion. It does not route traffic.
 ```
 
-The browser companion can import, edit, and export profiles. It checks a WireGuard config and does not report a connection, because it cannot complete a handshake or route traffic. Importing a profile list assigns new ids and skips a profile whose WireGuard public key is already saved.
+The browser companion can import, edit, and export profiles. It checks a WireGuard config and does not report a connection, because it cannot complete a handshake or route traffic. Importing a profile list assigns new ids and skips only matching normalized configurations, retaining distinct client profiles that share a provider’s server public key. Browser-companion profile keys are unencrypted local storage; use the native Android app for private provider profiles.
 
 The companion does not use accounts. `src/lib/auth`, `migrations/auth`, and `server/` stay in this workspace because the preview shell requires them. PhoneKey itself stores profiles only on the device.
 

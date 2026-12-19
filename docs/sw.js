@@ -1,6 +1,6 @@
 // Offline setup companion: never intercept VPN traffic or cache private files.
 const PREFIX = "phonekey23-guide-";
-const CACHE = PREFIX + "v3";
+const CACHE = PREFIX + "v4";
 const ROOT = new URL(self.registration.scope);
 const TAG = "phonekey23-refresh-public-guide";
 const STATIC = [
@@ -39,8 +39,12 @@ async function cachedPublic(url) {
   const cache = await caches.open(CACHE);
   try {
     const response = await fetch(url);
-    if (response.ok && response.type !== "opaque") await cache.put(url, response.clone());
-    return response;
+    if (response.ok && response.type !== "opaque") {
+      // Quota/cache errors must not turn a valid network response into a blank page.
+      try { await cache.put(url, response.clone()); } catch {}
+      return response;
+    }
+    return (await cache.match(url)) || response;
   } catch {
     return (await cache.match(url)) || Response.error();
   }

@@ -152,15 +152,18 @@ export function importConfig(text: string, suggestedName?: string | null): VpnPr
 
 function importWireGuard(raw: string, suggestedName?: string | null): VpnProfile {
   const sections = parseSections(raw);
-  const iface = sections.find((section) => section.name.toLowerCase() === "interface");
+  const interfaces = sections.filter((section) => section.name.toLowerCase() === "interface");
   const peers = sections.filter((section) => section.name.toLowerCase() === "peer");
-  if (!iface) throw new Error("WireGuard config is missing [Interface].");
+  if (interfaces.length !== 1) throw new Error("WireGuard config requires exactly one [Interface].");
+  const iface = interfaces[0];
   if (peers.length === 0) throw new Error("WireGuard config is missing [Peer].");
   const privateKey = iface.value("PrivateKey") ?? "";
   const address = iface.value("Address") ?? "";
+  if (["PrivateKey", "MTU", "ListenPort"].some((key) => hasRepeated(iface, key))) throw new Error("Interface contains a repeated singleton setting.");
   if (!isPlausibleKey(privateKey)) throw new Error("Interface private key is missing or not a WireGuard key.");
   if (!address.trim()) throw new Error("Interface address is missing.");
   for (const peer of peers) {
+    if (["PublicKey", "PresharedKey", "Endpoint", "PersistentKeepalive"].some((key) => hasRepeated(peer, key))) throw new Error("Peer contains a repeated singleton setting.");
     const publicKey = peer.value("PublicKey") ?? "";
     if (!isPlausibleKey(publicKey)) throw new Error("Peer public key is missing or not a WireGuard key.");
     if (!peer.value("AllowedIPs")?.trim()) throw new Error("Peer AllowedIPs is missing.");
@@ -217,8 +220,14 @@ export interface BundleImportReport {
   failed: number;
 }
 
-/** New id for every accepted profile. A matching WireGuard public key is skipped, never replaced. */
-export function importProfileBundle(text: string, existingPublicKeys: Iterable<string>): BundleImportReport {
+/** Compare the complete normalized config, not a shared provider server key. */
+export function configIdentity(configText: string): string {
+  return parseSections(configText).map((section) =>
+    `[${section.name.toLowerCase()}]\n` + section.entries.map(([key, value]) => `${key.toLowerCase()}=${value.trim()}`).join("\n"),
+  ).join("\n");
+}
+
+export function importProfileBundle(text: string, existingConfigs: Iterable<string>): BundleImportReport {
   if (new TextEncoder().encode(text).length > MAX_BYTES) {
     throw new Error("Config is larger than 1 MB.");
   }
@@ -232,7 +241,7 @@ export function importProfileBundle(text: string, existingPublicKeys: Iterable<s
     throw new Error("That file is not a PhoneKey profile export.");
   }
   const seen = new Set(
-    [...existingPublicKeys].map((key) => key.trim()).filter((key) => key.length > 0),
+    [...existingConfigs].map(configIdentity).filter((key) => key.length > 0),
   );
   const profiles: VpnProfile[] = [];
   let skipped = 0;
@@ -250,12 +259,12 @@ export function importProfileBundle(text: string, existingPublicKeys: Iterable<s
     const suggested = typeof record.name === "string" ? record.name : null;
     try {
       const profile = importConfig(record.rawConfig, suggested);
-      const key = peerPublicKey(profile.rawConfig);
-      if (key && seen.has(key)) {
+      const key = configIdentity(profile.rawConfig);
+      if (seen.has(key)) {
         skipped += 1;
         continue;
       }
-      if (key) seen.add(key);
+      seen.add(key);
       profiles.push(profile);
     } catch {
       failed += 1;
@@ -276,6 +285,10 @@ interface Section {
   name: string;
   entries: Array<[string, string]>;
   value(key: string): string | null;
+}
+
+function hasRepeated(section: Section, key: string): boolean {
+  return section.entries.filter(([name]) => name.toLowerCase() === key.toLowerCase()).length > 1;
 }
 
 function parseSections(text: string): Section[] {

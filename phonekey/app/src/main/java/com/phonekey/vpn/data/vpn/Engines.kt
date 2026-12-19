@@ -173,9 +173,9 @@ class WireGuardEngine(
     }
 
     override suspend fun disconnect() {
-        val tunnel = active ?: return
         val again = relaunch
         relaunch = false
+        val tunnel = active ?: return
         val generation = PhoneKeyVpnService.currentGeneration()
         if (again) PhoneKeyVpnService.restartOnNextDestroy()
         suppressDown = true

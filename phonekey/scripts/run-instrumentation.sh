@@ -14,8 +14,8 @@ output="$(mktemp)"
 trap 'rm -f "$output"' EXIT
 adb shell am instrument -w com.phonekey.vpn.test/androidx.test.runner.AndroidJUnitRunner | tee "$output"
 # adb's return code alone does not prove tests executed or passed.
-# Require all expected Compose tests and no failure output.
+# Require all five expected instrumented tests and no failure output.
 tr -d '\r' < "$output" > "$output.clean"
 trap 'rm -f "$output" "$output.clean"' EXIT
-grep -Eq '^OK \(([3-9]|[1-9][0-9]+) tests?\)' "$output.clean"
+grep -Eq '^OK \(([5-9]|[1-9][0-9]+) tests?\)' "$output.clean"
 ! grep -E 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$output.clean"

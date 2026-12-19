@@ -24,10 +24,11 @@ object BundleCodec {
 
     /**
      * Assigns a new id to every accepted profile. A profile whose WireGuard
-     * public key is already in [existingPublicKeys], or already seen in this
-     * file, is skipped instead of replacing the saved one.
+     * configuration matches one in [existingConfigs], or one already seen in
+     * this file, is skipped. Distinct client configs sharing a server key
+     * remain separate profiles.
      */
-    fun import(text: String, existingPublicKeys: Set<String> = emptySet()): Result<BundleImportReport> {
+    fun import(text: String, existingConfigs: Set<String> = emptySet()): Result<BundleImportReport> {
         if (text.toByteArray().size > ConfigTexts.MAX_BYTES) {
             return Result.failure(IllegalArgumentException("Config is larger than 1 MB."))
         }
@@ -45,7 +46,7 @@ object BundleCodec {
             return Result.failure(IllegalArgumentException("The export has no profiles."))
         } ?: return Result.failure(IllegalArgumentException("The export has no profiles."))
         val imported = mutableListOf<VpnProfile>()
-        val seen = existingPublicKeys.map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+        val seen = existingConfigs.map(ConfigTexts::configIdentity).filter { it.isNotEmpty() }.toMutableSet()
         var skipped = 0
         var failed = 0
         array.forEach { element ->
@@ -58,11 +59,11 @@ object BundleCodec {
             val suggested = obj.get("name")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
             val parsed = ConfigTexts.import(raw, suggested)
             parsed.onSuccess { profile ->
-                val key = ConfigTexts.peerPublicKey(profile.rawConfig)
-                if (key != null && key in seen) {
+                val key = ConfigTexts.configIdentity(profile.rawConfig)
+                if (key in seen) {
                     skipped += 1
                 } else {
-                    if (key != null) seen += key
+                    seen += key
                     imported += profile.copy(
                         id = UUID.randomUUID().toString(),
                         name = suggested?.ifBlank { profile.name } ?: profile.name,

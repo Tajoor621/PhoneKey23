@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -35,7 +36,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
     val brokenProfiles = container.profileRepository.broken
     val profilesLoading = container.profileRepository.loading
     val profileError = container.profileRepository.error
-    val settings = container.settingsRepository.settings.stateIn(
+    val settings = container.settingsRepository.settings.catch { note("Could not read saved settings.") }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         AppSettings(),
@@ -95,7 +96,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                 bannerFlow.value = blocked
                 return@launch
             }
-            container.settingsRepository.update { it.copy(selectedProfileId = id) }
+            saveSettings { it.copy(selectedProfileId = id) }
         }
     }
 
@@ -103,14 +104,26 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
         if (!canChangeActive(id)) return
         viewModelScope.launch {
             if (!savedSuccessfully(container.profileRepository.delete(id))) return@launch
-            container.settingsRepository.update { prefs ->
+            saveSettings { prefs ->
                 if (prefs.selectedProfileId == id) prefs.copy(selectedProfileId = null) else prefs
             }
         }
     }
 
+    private suspend fun saveSettings(transform: (AppSettings) -> AppSettings): Boolean {
+        return try {
+            container.settingsRepository.update(transform)
+            true
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            note("Could not save settings. Previous settings were kept.")
+            false
+        }
+    }
+
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        viewModelScope.launch { container.settingsRepository.update(transform) }
+        viewModelScope.launch { saveSettings(transform) }
     }
 
     fun importText(text: String, suggestedName: String? = null) {
@@ -145,9 +158,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun importBundle(text: String) {
         container.profileRepository.awaitLoaded()
-        val existing = container.profileRepository.profiles.value.mapNotNull { profile ->
-            ConfigTexts.peerPublicKey(profile.rawConfig)
-        }.toSet()
+        val existing = container.profileRepository.profiles.value.map { it.rawConfig }.toSet()
         val result = com.phonekey.vpn.data.parser.BundleCodec.import(text, existing)
         result.onFailure {
             bannerFlow.value = it.message
@@ -158,7 +169,11 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
         if (valid.isNotEmpty() && !savedSuccessfully(container.profileRepository.upsertAll(valid))) return
         val selectable = valid.firstOrNull { ProtocolPolicy.connectBlockReason(it) == null }
         if (selectable != null && !tunnelActive()) {
-            container.settingsRepository.update { it.copy(selectedProfileId = selectable.id) }
+            if (!saveSettings { it.copy(selectedProfileId = selectable.id) }) {
+                note("Profiles imported; automatic selection could not be saved. Select a profile manually.")
+                savedFlow.tryEmit(Unit)
+                return
+            }
         }
         bannerFlow.value = "Imported ${valid.size}, skipped ${report.skipped} already imported, failed ${report.failed + report.profiles.size - valid.size}."
         if (valid.isNotEmpty()) savedFlow.tryEmit(Unit)
@@ -225,8 +240,8 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                         updatedAt = System.currentTimeMillis(),
                     ),
                 ))) return@launch
-                if (!tunnelActive()) container.settingsRepository.update { it.copy(selectedProfileId = id) }
-                bannerFlow.value = "Profile saved."
+                val selectedSaved = tunnelActive() || saveSettings { it.copy(selectedProfileId = id) }
+                bannerFlow.value = if (selectedSaved) "Profile saved." else "Profile saved, but selection could not be saved."
                 savedFlow.tryEmit(Unit)
             }
         }
@@ -234,8 +249,8 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun saveNew(profile: VpnProfile) {
         if (!validate(profile) || !savedSuccessfully(container.profileRepository.upsert(profile))) return
-        if (!tunnelActive()) container.settingsRepository.update { it.copy(selectedProfileId = profile.id) }
-        bannerFlow.value = "Saved ${profile.name}."
+        val selectedSaved = tunnelActive() || saveSettings { it.copy(selectedProfileId = profile.id) }
+        bannerFlow.value = if (selectedSaved) "Saved ${profile.name}." else "Profile saved, but selection could not be saved."
         savedFlow.tryEmit(Unit)
     }
 }

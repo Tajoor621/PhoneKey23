@@ -145,6 +145,14 @@ class ConfigTextsTest {
     }
 
     @Test
+    fun rejectsConflictingSingletonFieldsAndRepeatedInterfaces() {
+        assertTrue(ConfigTexts.import(valid + "\nEndpoint = 203.0.113.1:51820").isFailure)
+        assertTrue(ConfigTexts.import(valid + "\nPersistentKeepalive = 25\nPersistentKeepalive = 0").isFailure)
+        assertTrue(ConfigTexts.import(valid + "\n[Interface]\nAddress = 10.0.0.3/32").isFailure)
+        assertTrue(ConfigTexts.import(valid.replace("Address = 10.0.0.2/32", "Address = 10.0.0.2/32\nAddress = fd00::2/128")).isSuccess)
+    }
+
+    @Test
     fun stripsIndentedApplicationFiltersAndRejectsInjectedLines() {
         val raw = valid.replace("[Interface]", "[Interface]\n  ExcludedApplications = com.old\n  IncludedApplications = com.old")
         val result = ConfigTexts.withApplicationFilter(raw, listOf("com.new"), true)
@@ -201,7 +209,7 @@ class BundleCodecTest {
         assertEquals("Office", report.profiles[0].name)
         val again = BundleCodec.import(
             exported,
-            existingPublicKeys = setOf(ConfigTexts.peerPublicKey(usable.rawConfig)!!),
+            existingConfigs = setOf(usable.rawConfig),
         ).getOrThrow()
         assertEquals(0, again.imported)
         assertEquals(1, again.skipped)
@@ -209,6 +217,27 @@ class BundleCodecTest {
         assertFailsWith<IllegalArgumentException> {
             BundleCodec.import("{\"nope\":true}").getOrThrow()
         }
+    }
+
+    @Test
+    fun distinctClientProfilesOnTheSameServerAreRetained() {
+        val first = ConfigTexts.import("""
+            [Interface]
+            PrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=
+            Address = 10.7.0.2/32
+            [Peer]
+            PublicKey = HIgo9xNzJMWLKASShiTqIybxZ0U3wGLiUeJ1PKf8ykw=
+            AllowedIPs = 0.0.0.0/0
+            Endpoint = wg.internal.lan:51820
+        """.trimIndent()).getOrThrow()
+        val second = ConfigTexts.import(first.rawConfig.replace("10.7.0.2", "10.7.0.3")).getOrThrow()
+        val equivalent = first.copy(rawConfig = first.rawConfig.replace("Address = ", "ADDRESS= ") + "# comment\n")
+        val report = BundleCodec.import(BundleCodec.export(listOf(first, second, equivalent))).getOrThrow()
+        assertEquals(2, report.imported)
+        assertEquals(1, report.skipped)
+        val reimport = BundleCodec.import(BundleCodec.export(listOf(first, second)), setOf(first.rawConfig)).getOrThrow()
+        assertEquals(1, reimport.imported)
+        assertEquals("10.7.0.3/32", reimport.profiles.single().address)
     }
 
     @Test

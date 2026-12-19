@@ -13,13 +13,17 @@
     for (const line of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
       const cleaned = line.split("#", 1)[0].trim();
       if (!cleaned || cleaned.startsWith(";")) continue;
-      const section = cleaned.match(/^\[(Interface|Peer)\]$/i);
+      const section = cleaned.match(/^\[([^\]]+)\]$/);
       if (section) {
-        current = {name: section[1].toLowerCase(), fields: new Map()};
+        current = {name: section[1].trim().toLowerCase(), fields: new Map(), repeats: new Set()};
         sections.push(current);
       } else if (current) {
         const index = cleaned.indexOf("=");
-        if (index > 0) current.fields.set(cleaned.slice(0, index).trim().toLowerCase(), cleaned.slice(index + 1).trim());
+        if (index > 0) {
+          const name = cleaned.slice(0, index).trim().toLowerCase();
+          if (current.fields.has(name)) current.repeats.add(name);
+          current.fields.set(name, cleaned.slice(index + 1).trim());
+        }
       }
     }
     const interfaces = sections.filter(section => section.name === "interface");
@@ -27,12 +31,32 @@
     const key = value => typeof value === "string" && /^[A-Za-z0-9+/]{43}=$/.test(value);
     const problems = [];
     if (interfaces.length !== 1) problems.push("Expected exactly one Interface section.");
+    if (sections.some(s => s.name !== "interface" && s.name !== "peer")) problems.push("Unknown configuration section.");
+    if (interfaces.some(s => ["privatekey", "mtu", "listenport"].some(name => s.repeats.has(name))) ||
+        peers.some(s => ["publickey", "presharedkey", "endpoint", "persistentkeepalive"].some(name => s.repeats.has(name)))) {
+      problems.push("Conflicting repeated singleton settings.");
+    }
     if (!interfaces[0] || !key(interfaces[0].fields.get("privatekey"))) problems.push("Interface private key is missing or not in standard WireGuard format.");
     if (!interfaces[0]?.fields.get("address")) problems.push("Interface address is missing.");
     if (!peers.length) problems.push("No Peer section found.");
     if (peers.some(peer => !key(peer.fields.get("publickey")))) problems.push("One or more peer public keys are missing or malformed.");
     if (peers.some(peer => !peer.fields.get("allowedips"))) problems.push("One or more peers lack AllowedIPs.");
     if (peers.length && !peers.some(peer => peer.fields.get("endpoint"))) problems.push("No client peer endpoint was found.");
+    for (const peer of peers) {
+      const endpoint = peer.fields.get("endpoint");
+      if (!endpoint) continue;
+      const match = /^(?:\[([^\]\s]+)\]|([^:\s/]+)):(\d+)$/.exec(endpoint);
+      if (!match || Number(match[3]) < 1 || Number(match[3]) > 65535) {
+        problems.push("A peer endpoint has an invalid host or port.");
+        continue;
+      }
+      const host = (match[1] || match[2]).toLowerCase().replace(/\.$/, "");
+      if (/^(?:.*\.)?(?:example\.(?:com|net|org)|example|invalid|test)$/.test(host) ||
+          /^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d+$/.test(host) ||
+          /^2001:0?db8(?::|$)/.test(host)) {
+        problems.push("A peer uses a documentation endpoint, not a connectable server.");
+      }
+    }
     return {peers: peers.length, problems};
   }
 
@@ -42,8 +66,9 @@
   async function inspectFile(file) {
     const id = ++readId;
     if (!file) return;
-    if (!/\.conf$/i.test(file.name) || file.size > 1024 * 1024) {
+    if (!/\.conf$/i.test(file.name) || file.size > 1_000_000) {
       result.textContent = "Choose a .conf file no larger than 1 MB.";
+      input.value = "";
       return;
     }
     result.textContent = "Checking structure…";

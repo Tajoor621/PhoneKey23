@@ -51,6 +51,7 @@ test("worker precaches the guide, recovers offline, and leaves private/external 
   const opened = [];
   const widgets = [];
   let online = true;
+  let serverError = false;
   let claimed = false;
   let skipped = false;
   const cache = {
@@ -58,7 +59,7 @@ test("worker precaches the guide, recovers offline, and leaves private/external 
       for (const request of requests) stored.set(request.url, new Response("cached"));
     },
     async put(req, res) { stored.set(typeof req === "string" ? req : req.url, res); },
-    async match(req) { return stored.get(typeof req === "string" ? req : req.url); },
+    async match(req) { return stored.get(typeof req === "string" ? req : req.url)?.clone(); },
   };
   vm.runInNewContext(file("sw.js").toString(), {
     URL, URLSearchParams, Request, Response, TextDecoder, Uint8Array,
@@ -71,12 +72,13 @@ test("worker precaches the guide, recovers offline, and leaves private/external 
     },
     caches: {
       open: async () => cache,
-      keys: async () => ["other-app", "phonekey23-guide-old", "phonekey23-guide-v3"],
+      keys: async () => ["other-app", "phonekey23-guide-old", "phonekey23-guide-v4"],
       delete: async name => { deleted.push(name); },
     },
     fetch: async req => {
       network.push(typeof req === "string" ? req : req.url);
       if (!online) throw Error("offline");
+      if (serverError) return new Response("unavailable", {status: 503});
       return new Response("latest");
     },
   });
@@ -97,6 +99,9 @@ test("worker precaches the guide, recovers offline, and leaves private/external 
     return result;
   }
   assert.equal(await (await request(scope)).text(), "latest");
+  serverError = true;
+  assert.equal(await (await request(scope)).text(), "latest");
+  serverError = false;
   online = false;
   assert.equal(await (await request(scope)).text(), "latest");
   assert.equal(await (await request(scope + "activate/")).text(), "cached");
@@ -176,9 +181,16 @@ test("local profile checker shows only structure and never the underlying privat
     URL,
   });
   const key = "A".repeat(43) + "=";
-  const data = "[Interface]\nPrivateKey = " + key + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + key + "\nAllowedIPs = 0.0.0.0/0\nEndpoint = vpn.example:51820";
+  const data = "[Interface]\nPrivateKey = " + key + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + key + "\nAllowedIPs = 0.0.0.0/0\nEndpoint = vpn.internal.lan:51820";
   await launchConsumer({files:[{getFile:async () => ({name:"test.conf",size:data.length,text:async () => data})}]});
   assert.match(result.textContent, /Basic WireGuard structure recognized/);
+  assert.ok(!result.textContent.includes(key));
+  const bad = data.replace("vpn.internal.lan", "203.0.113.1");
+  await launchConsumer({files:[{getFile:async () => ({name:"test.conf",size:bad.length,text:async () => bad})}]});
+  assert.match(result.textContent, /documentation endpoint/);
+  const conflict = data + "\nEndpoint = vpn.internal.lan:51821";
+  await launchConsumer({files:[{getFile:async () => ({name:"test.conf",size:conflict.length,text:async () => conflict})}]});
+  assert.match(result.textContent, /Conflicting repeated/);
   assert.ok(!result.textContent.includes(key));
   listeners.clear();
   assert.equal(result.textContent, "No configuration selected.");

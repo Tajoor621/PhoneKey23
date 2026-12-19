@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.3 — repository reliability audit
+
+- Preserve distinct VPN configurations that share a provider's WireGuard server key; skip only matching normalized configurations in profile-list import.
+- Reject multiple Interface sections and conflicting singleton settings across Android and the browser parser.
+- Preserve the last successfully read recovery settings if settings storage temporarily fails during a dropped tunnel or retry; clear stale service-relaunch flags and safely close block interfaces.
+- Preserve notification/Quick Settings connect requests across activity recreation, prevent overlapping permission prompts, and apply rapid split-tunnel picker changes against current settings.
+- Fix browser import/validation feedback, current release links, QR camera lifecycle, image decoding cleanup, and stale checked-profile status. Explicitly warn about unencrypted browser profile storage.
+- Retain the last good public guide on network and HTTP errors; update the service worker cache version. Add parser, recovery, offline, Android Keystore, and VPN service manifest regression tests. The advanced PWA manifest is unchanged.
+
 ## 1.2.2 — Pages manifest enhancement
 
 - Expand web app manifest metadata and add genuine in-scope local file checking, notes, public-link share target, protocol actions, install shortcuts, launch/display preferences, Windows widget and Edge sidebar.

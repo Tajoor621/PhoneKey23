@@ -177,6 +177,26 @@ class VpnRepositoryTest {
     }
 
     @Test
+    fun settingsReadFailureDuringDropKeepsLastRecoveryPolicy() = runBlocking {
+        val engine = FakeEngine(handshake = true)
+        val waiting = CompletableDeferred<Unit>()
+        val repo = harness(engine, killSwitch = true, sleeper = { waiting.await() })
+        repo.connectSelectedAndAwait()
+        engine.failSettings = true
+        repo.onTunnelDown(engine.profileId)
+        withTimeout(2_000) {
+            while (!repo.session.value.killSwitchHold) delay(10)
+        }
+        assertEquals(TunnelStatus.ERROR, repo.session.value.status)
+        assertTrue(repo.session.value.reconnecting)
+        waiting.complete(Unit)
+        withTimeout(2_000) {
+            while (repo.session.value.status != TunnelStatus.CONNECTED) delay(10)
+        }
+        assertEquals(2, engine.connectCount)
+    }
+
+    @Test
     fun disconnectCancelsAutomaticReconnectWithoutKillSwitch() = runBlocking {
         val engine = FakeEngine(handshake = true)
         val waiting = CompletableDeferred<Unit>()
@@ -268,13 +288,16 @@ class VpnRepositoryTest {
                 override suspend fun find(id: String) = profile.takeIf { it.id == id }
             },
             settings = object : SettingsSource {
-                override suspend fun snapshot() = AppSettings(
-                    killSwitch = killSwitch,
-                    autoReconnect = autoReconnect,
-                    selectedProfileId = profile.id,
-                    splitTunnelEnabled = includeOnlyEmpty,
-                    splitIncludeOnly = includeOnlyEmpty,
-                )
+                override suspend fun snapshot(): AppSettings {
+                    if (engine.failSettings) throw java.io.IOException("settings unavailable")
+                    return AppSettings(
+                        killSwitch = killSwitch,
+                        autoReconnect = autoReconnect,
+                        selectedProfileId = profile.id,
+                        splitTunnelEnabled = includeOnlyEmpty,
+                        splitIncludeOnly = includeOnlyEmpty,
+                    )
+                }
             },
             runtime = runtime,
             probe = probe,
@@ -321,6 +344,7 @@ private class FakeEngine(
     private val connectError: Exception? = null,
 ) : VpnEngine {
     override val protocol = Protocol.WIREGUARD
+    @Volatile var failSettings = false
     var connectCount = 0
     var connectStarted = 0
     var disconnectCount = 0
