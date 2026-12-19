@@ -73,7 +73,7 @@ A connected tunnel is a foreground service. Doze can still restrict a process th
 
 ## 16 KB pages
 
-`com.wireguard.android:tunnel:1.0.20260102` ships arm64-v8a and x86_64 libraries with ELF LOAD alignment `0x4000`. The 32-bit libraries in that same artifact are aligned to `0x1000`. 16 KB devices do not load the 32-bit copies. See [BASELINE.md](BASELINE.md).
+`com.wireguard.android:tunnel:1.0.20260102` ships arm64-v8a and x86_64 libraries with ELF LOAD alignment `0x4000`. The 32-bit libraries in that same artifact are aligned to `0x1000`. 16 KB devices do not load the 32-bit copies. See [historical baseline](../docs/audit/historical-baseline.md).
 
 ## Signed GitHub Releases
 
