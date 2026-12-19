@@ -153,7 +153,7 @@ a:hover {
   text-decoration: none;
 }
 
-.wordmark svg {
+.wordmark svg, .wordmark img {
   width: 1.7rem;
   height: 1.7rem;
   flex: none;
@@ -878,3 +878,5 @@ pre code {
   .tool-page { padding-block: 1rem 2rem; }
   .tool-page .button { max-width: 100%; white-space: normal; }
 }
+
+.app-logo { display: block; max-width: 100%; height: auto; border-radius: 12px; margin-bottom: 1rem; }

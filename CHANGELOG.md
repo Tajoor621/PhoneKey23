@@ -2,6 +2,7 @@
 
 ## 1.2.4 — functional review branch
 
+- Branding: Use the supplied gold Ali Mubarik Chauffeur artwork across the native launcher/home, Pages and web companion; keep PhoneKey's app name and package identity.
 - G15: Default browser imports/forms/edits to check-only, with explicit consent before storing new or changed keys. Previously saved profiles remain accessible.
 - G20: Ignore private configuration and signing files throughout the repository.
 - G21: Check versionCode against the prior production tag and versionName against this changelog.

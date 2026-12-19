@@ -72,7 +72,7 @@ test("worker precaches the guide, recovers offline, and leaves private/external 
     },
     caches: {
       open: async () => cache,
-      keys: async () => ["other-app", "phonekey23-guide-old", "phonekey23-guide-v4"],
+      keys: async () => ["other-app", "phonekey23-guide-old", "phonekey23-guide-v4", "phonekey23-guide-v5"],
       delete: async name => { deleted.push(name); },
     },
     fetch: async req => {
@@ -92,7 +92,8 @@ test("worker precaches the guide, recovers offline, and leaves private/external 
   handlers.activate({ waitUntil: promise => { work = promise; } });
   await work;
   assert.ok(claimed);
-  assert.deepEqual(deleted, ["phonekey23-guide-old"]);
+  assert.deepEqual(deleted, ["phonekey23-guide-old", "phonekey23-guide-v4"]);
+  assert.ok(stored.has(scope + "phonekey-logo.webp"));
   function request(url, method = "GET", options = {}) {
     let result;
     handlers.fetch({ request: new Request(url, {method, ...options}), respondWith: promise => { result = promise; } });
