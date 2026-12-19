@@ -29,6 +29,7 @@ type View = "home" | "profiles" | "settings" | "add" | "edit" | "scan";
 
 export function PhoneKeyApp() {
   const [view, setView] = useState<View>("home");
+  const [storeBrowser, setStoreBrowser] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [qrProfile, setQrProfile] = useState<VpnProfile | null>(null);
   const [pendingDelete, setPendingDelete] = useState<VpnProfile | null>(null);
@@ -99,7 +100,7 @@ export function PhoneKeyApp() {
           />
         )}
         {view === "settings" && <SettingsScreen settings={settings} />}
-        {view === "add" && <AddScreen onBack={() => setView("profiles")} onScan={() => setView("scan")} onSaved={() => setView("home")} />}
+        {view === "add" && <AddScreen storeBrowser={storeBrowser} onStoreBrowser={setStoreBrowser} onBack={() => setView("profiles")} onScan={() => setView("scan")} onSaved={() => setView("home")} />}
         {view === "edit" && (
           <EditScreen
             profile={profiles.find((profile) => profile.id === editId) ?? null}
@@ -110,7 +111,7 @@ export function PhoneKeyApp() {
           <QrScanner
             onClose={() => setView("add")}
             onText={(text) => {
-              const ok = usePhoneKey.getState().importText(text, "Scanned");
+              const ok = usePhoneKey.getState().importText(text, null, storeBrowser);
               setView(ok ? "home" : "add");
             }}
           />
@@ -125,7 +126,7 @@ export function PhoneKeyApp() {
         <div className="border-t border-line px-5 py-3">
           <button
             type="button"
-            onClick={() => setView("add")}
+            onClick={() => { setStoreBrowser(false); setView("add"); }}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brass font-semibold text-brass-ink"
           >
             <Plus className="size-5" aria-hidden="true" />
@@ -311,7 +312,14 @@ function IconAction({ label, onClick, children }: { label: string; onClick: () =
   );
 }
 
-function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: () => void; onSaved: () => void }) {
+function StorageConsent({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return <label className="my-3 flex items-start gap-2 rounded-xl border border-line p-3 text-sm">
+    <input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="mt-1" />
+    <span><strong>Store profile in this browser (optional).</strong> Keys are saved in unencrypted local storage and may be read by anyone with browser access. Leave unchecked to check only. Use the native Android app for private keys.</span>
+  </label>;
+}
+
+function AddScreen({ onBack, onScan, onSaved, storeBrowser, onStoreBrowser }: { onBack: () => void; onScan: () => void; onSaved: () => void; storeBrowser: boolean; onStoreBrowser: (value: boolean) => void }) {
   const [mode, setMode] = useState<"choose" | "manual" | "paste">("choose");
   const [name, setName] = useState("");
   const [fields, setFields] = useState<WireGuardFields>(EMPTY_FIELDS);
@@ -329,6 +337,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
         }}
       />
       {banner && <p className="mb-3 text-sm text-clay" role="status">{banner}</p>}
+      <StorageConsent checked={storeBrowser} onChange={onStoreBrowser} />
       {mode === "choose" && (
         <div className="flex flex-col gap-3">
           <Choice label="Import a file" icon={<FileUp className="size-5" />} onClick={() => fileRef.current?.click()} />
@@ -336,7 +345,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
           <Choice label="WireGuard form" icon={<KeyRound className="size-5" />} onClick={() => setMode("manual")} />
           <Choice label="Paste WireGuard config" icon={<Plus className="size-5" />} onClick={() => setMode("paste")} />
           <p className="text-sm text-muted">
-            PhoneKey has no bundled server. Use the native Android app for private keys; this browser companion stores profiles in unencrypted local storage. Documentation addresses are refused. Xray and SSTP are not implemented.
+            PhoneKey has no bundled server. Use the native Android app for private keys; this browser companion saves profiles in unencrypted local storage only when you opt in. Documentation addresses are refused. Xray and SSTP are not implemented.
           </p>
           <input
             ref={fileRef}
@@ -353,7 +362,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
               }
               void file.text().then((text) => {
                 const stem = file.name.replace(/\.[^.]+$/, "");
-                if (usePhoneKey.getState().importText(text, stem)) onSaved();
+                if (usePhoneKey.getState().importText(text, stem, storeBrowser)) onSaved();
               }).catch(() => usePhoneKey.setState({banner: "Could not read the selected file."}));
             }}
           />
@@ -364,7 +373,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
           className="flex flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (usePhoneKey.getState().saveManual(name, fields)) onSaved();
+            if (usePhoneKey.getState().saveManual(name, fields, storeBrowser)) onSaved();
           }}
         >
           <Field label="Name" value={name} onChange={setName} />
@@ -378,7 +387,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
           <Field label="Allowed IPs" value={fields.allowedIps} onChange={(value) => setFields({ ...fields, allowedIps: value })} />
           <Field label="Keepalive" value={fields.keepalive} onChange={(value) => setFields({ ...fields, keepalive: value })} />
           <button type="submit" className="mt-2 h-12 rounded-2xl bg-brass font-semibold text-brass-ink">
-            Save profile
+            {storeBrowser ? "Save profile" : "Check profile"}
           </button>
         </form>
       )}
@@ -387,7 +396,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (usePhoneKey.getState().importText(raw, name.trim() || null)) onSaved();
+            if (usePhoneKey.getState().importText(raw, name.trim() || null, storeBrowser)) onSaved();
           }}
         >
           <Field label="Name (optional)" value={name} onChange={setName} />
@@ -400,7 +409,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
             />
           </label>
           <button type="submit" className="h-12 rounded-2xl bg-brass font-semibold text-brass-ink">
-            Import
+            {storeBrowser ? "Import and store" : "Check config"}
           </button>
           <button
             type="button"
@@ -417,6 +426,7 @@ function AddScreen({ onBack, onScan, onSaved }: { onBack: () => void; onScan: ()
 }
 
 function EditScreen({ profile, onBack }: { profile: VpnProfile | null; onBack: () => void }) {
+  const [storeBrowser, setStoreBrowser] = useState(false);
   const [name, setName] = useState(profile?.name ?? "");
   const [raw, setRaw] = useState(profile?.rawConfig.trim() ?? "");
   const banner = usePhoneKey((state) => state.banner);
@@ -435,10 +445,11 @@ function EditScreen({ profile, onBack }: { profile: VpnProfile | null; onBack: (
       className="flex flex-col px-5 py-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (usePhoneKey.getState().saveRaw(profile.id, name, raw)) onBack();
+        if (usePhoneKey.getState().saveRaw(profile.id, name, raw, storeBrowser)) onBack();
       }}
     >
       <ScreenHead title="Edit" onBack={onBack} />
+      <StorageConsent checked={storeBrowser} onChange={setStoreBrowser} />
       <p className="mb-3 text-sm text-muted">{protocolLabel(profile.protocol)}</p>
       {banner && <p className="mb-3 text-sm text-clay" role="status">{banner}</p>}
       <Field label="Name" value={name} onChange={setName} />
@@ -447,13 +458,14 @@ function EditScreen({ profile, onBack }: { profile: VpnProfile | null; onBack: (
         <textarea value={raw} onChange={(event) => setRaw(event.target.value)} className="h-72 w-full rounded-xl border border-line bg-card p-3 text-sm" />
       </label>
       <button type="submit" className="mt-3 h-12 rounded-2xl bg-brass font-semibold text-brass-ink">
-        Save
+        {storeBrowser ? "Save" : "Check changes"}
       </button>
     </form>
   );
 }
 
 function SettingsScreen({ settings }: { settings: AppSettings }) {
+  const [storeBrowser, setStoreBrowser] = useState(false);
   const update = usePhoneKey((state) => state.updateSettings);
   const [packages, setPackages] = useState(settings.splitTunnelPackages.join("\n"));
   const [focused, setFocused] = useState(false);
@@ -520,7 +532,7 @@ function SettingsScreen({ settings }: { settings: AppSettings }) {
       </div>
       <h3 className="mt-8 font-semibold">Profiles file</h3>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        Browser profiles are stored in unencrypted local storage. Use test configs here; for private VPN keys, import directly into the native Android app. JSON exports include private keys.
+        Previously saved or opt-in browser profiles are stored in unencrypted local storage. Use test configs here; for private VPN keys, import directly into the native Android app. JSON exports include private keys.
       </p>
       <button
         type="button"
@@ -529,8 +541,9 @@ function SettingsScreen({ settings }: { settings: AppSettings }) {
       >
         Export all profiles
       </button>
+      <StorageConsent checked={storeBrowser} onChange={setStoreBrowser} />
       <label className="mt-3 flex h-12 cursor-pointer items-center justify-center rounded-2xl border border-line font-semibold">
-        Import profile list
+        {storeBrowser ? "Import and store profile list" : "Check profile list"}
         <input
           type="file"
           accept="application/json,.json"
@@ -543,7 +556,7 @@ function SettingsScreen({ settings }: { settings: AppSettings }) {
               usePhoneKey.setState({banner: "That file is larger than 1 MB."});
               return;
             }
-            void file.text().then((text) => usePhoneKey.getState().importBundle(text))
+            void file.text().then((text) => usePhoneKey.getState().importBundle(text, storeBrowser))
               .catch(() => usePhoneKey.setState({banner: "Could not read the selected file."}));
           }}
         />

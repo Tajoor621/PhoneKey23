@@ -99,7 +99,7 @@ docs/         GitHub Pages project site. Information and download only.
 src/          Browser profile companion. It does not route traffic.
 ```
 
-The browser companion can import, edit, and export profiles. It checks a WireGuard config and does not report a connection, because it cannot complete a handshake or route traffic. Importing a profile list assigns new ids and skips only matching normalized configurations, retaining distinct client profiles that share a provider’s server public key. Browser-companion profile keys are unencrypted local storage; use the native Android app for private provider profiles.
+The browser companion can import, edit, and export profiles. It checks a WireGuard config and does not report a connection, because it cannot complete a handshake or route traffic. Importing a profile list assigns new ids and skips only matching normalized configurations, retaining distinct client profiles that share a provider’s server public key. New imports and edits are check-only unless you explicitly opt in to saving profiles. Previously saved and newly opted-in browser-companion profile keys are in unencrypted local storage; use the native Android app for private provider profiles.
 
 The companion does not use accounts. `src/lib/auth`, `migrations/auth`, and `server/` stay in this workspace because the preview shell requires them. PhoneKey itself stores profiles only on the device.
 

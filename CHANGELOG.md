@@ -2,6 +2,7 @@
 
 ## 1.2.4 — functional review branch
 
+- G15: Default browser imports/forms/edits to check-only, with explicit consent before storing new or changed keys. Previously saved profiles remain accessible.
 - G20: Ignore private configuration and signing files throughout the repository.
 - G21: Check versionCode against the prior production tag and versionName against this changelog.
 

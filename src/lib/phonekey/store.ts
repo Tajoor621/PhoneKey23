@@ -9,7 +9,7 @@ import {
   type Protocol,
   type VpnProfile,
   type WireGuardFields,
-} from "./parse";
+} from "./parse.ts";
 
 export type TunnelStatus = "DISCONNECTED" | "CONNECTING" | "CONNECTED" | "ERROR";
 
@@ -44,11 +44,11 @@ interface PhoneKeyState {
   select: (id: string) => void;
   remove: (id: string) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
-  importText: (text: string, suggestedName?: string | null) => boolean;
-  saveManual: (name: string, fields: WireGuardFields) => boolean;
-  saveRaw: (id: string | null, name: string, raw: string) => boolean;
+  importText: (text: string, suggestedName?: string | null, store?: boolean) => boolean;
+  saveManual: (name: string, fields: WireGuardFields, store?: boolean) => boolean;
+  saveRaw: (id: string | null, name: string, raw: string, store?: boolean) => boolean;
   exportBundle: () => string;
-  importBundle: (text: string) => boolean;
+  importBundle: (text: string, store?: boolean) => boolean;
   connectSelected: () => void;
   disconnect: () => void;
   dismissBanner: () => void;
@@ -101,6 +101,11 @@ export const usePhoneKey = create<PhoneKeyState>()(
         bannerTimer = window.setTimeout(() => set({ banner: null }), 4200);
       };
 
+      const checked = () => {
+        note("Config checked. Keys were not stored; a real connection requires the Android app and a working server.");
+        return false;
+      };
+
       const remember = (profile: VpnProfile) => {
         set((state) => ({
           session: emptySession(),
@@ -131,31 +136,36 @@ export const usePhoneKey = create<PhoneKeyState>()(
           }));
         },
         updateSettings: (patch) => set((state) => ({ settings: { ...state.settings, ...patch } })),
-        importText: (text, suggestedName) => {
+        importText: (text, suggestedName, store = false) => {
           const trimmed = text.trim().replace(/^\uFEFF/, "");
           if (trimmed.startsWith("{") && trimmed.includes('"phonekey"')) {
-            return get().importBundle(trimmed);
+            return get().importBundle(trimmed, store);
           }
           try {
-            remember(importConfig(trimmed, suggestedName));
+            const parsed = importConfig(trimmed, suggestedName);
+            if (!store) return checked();
+            remember(parsed);
             return true;
           } catch (error) {
             note(error instanceof Error ? error.message : "Could not import that config.");
             return false;
           }
         },
-        saveManual: (name, fields) => {
+        saveManual: (name, fields, store = false) => {
           try {
-            remember(generateWireGuard(name, fields));
+            const parsed = generateWireGuard(name, fields);
+            if (!store) return checked();
+            remember(parsed);
             return true;
           } catch (error) {
             note(error instanceof Error ? error.message : "Could not save that profile.");
             return false;
           }
         },
-        saveRaw: (id, name, raw) => {
+        saveRaw: (id, name, raw, store = false) => {
           try {
             const parsed = importConfig(raw, name.trim() || null);
+            if (!store) return checked();
             if (!id) {
               remember({ ...parsed, name: name.trim() || parsed.name });
               return true;
@@ -183,11 +193,15 @@ export const usePhoneKey = create<PhoneKeyState>()(
         },
         exportBundle: () =>
           JSON.stringify({ phonekey: 1, profiles: get().profiles }, null, 2),
-        importBundle: (text: string) => {
+        importBundle: (text: string, store = false) => {
           try {
             const existing = get()
               .profiles.map((profile) => profile.rawConfig);
             const report = importProfileBundle(text, existing);
+            if (!store) {
+              note(`Checked ${report.imported + report.skipped} config(s); failed ${report.failed}. Keys were not stored.`);
+              return false;
+            }
             if (report.profiles.length > 0) {
               set((state) => ({
                 session: emptySession(),
