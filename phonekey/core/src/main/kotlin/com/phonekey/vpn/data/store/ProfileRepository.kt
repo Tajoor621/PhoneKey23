@@ -16,6 +16,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Base64
+import java.util.UUID
 
 /**
  * Profile list sealed at rest. Load runs on [scope], not on the caller of the
@@ -37,10 +39,12 @@ class ProfileRepository(
     private val _broken = MutableStateFlow<List<BrokenProfile>>(emptyList())
     private val _loading = MutableStateFlow(true)
     private val _error = MutableStateFlow<String?>(null)
+    private val _recoveryAvailable = MutableStateFlow(false)
     val profiles: StateFlow<List<VpnProfile>> = _profiles.asStateFlow()
     val broken: StateFlow<List<BrokenProfile>> = _broken.asStateFlow()
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
     val error: StateFlow<String?> = _error.asStateFlow()
+    val recoveryAvailable: StateFlow<Boolean> = _recoveryAvailable.asStateFlow()
 
     private var preserved: List<com.google.gson.JsonObject> = emptyList()
     private var unreadableFile = false
@@ -80,10 +84,11 @@ class ProfileRepository(
             gate.withLock {
                 preserved = parsed.preserved
                 unreadableFile = parsed.unreadableFile
+                _recoveryAvailable.value = unreadableFile
                 _profiles.value = parsed.profiles
                 _broken.value = parsed.broken
                 _error.value = parsed.error
-                if (!unreadableFile && preserved.isEmpty() && original != null && parsed.needsMigration) {
+                if (!unreadableFile && original != null && parsed.needsMigration) {
                     writeUnlocked(parsed.profiles)
                 }
             }
@@ -91,6 +96,7 @@ class ProfileRepository(
             throw cancel
         } catch (_: Exception) {
             unreadableFile = true
+            _recoveryAvailable.value = true
             _error.value = "Profile storage could not be opened or encrypted. The existing file was kept."
         } finally {
             _loading.value = false
@@ -121,29 +127,100 @@ class ProfileRepository(
         }
     }
 
+    /** Explicitly confirmed recovery never replaces the only copy. If
+     * encryption, fsync or backup creation fails, leave the original alone. */
+    suspend fun recoverUnreadable(confirmed: Boolean): Boolean {
+        if (!confirmed) return false
+        awaitLoaded()
+        return gate.withLock {
+            if (!unreadableFile || !file.exists()) return@withLock false
+            try {
+                withContext(io) {
+                    backupBytes(file.readBytes())
+                    writeAtomic(file, "[]")
+                }
+                unreadableFile = false
+                _recoveryAvailable.value = false
+                backedUp = false
+                preserved = emptyList()
+                _profiles.value = emptyList()
+                _broken.value = emptyList()
+                _error.value = null
+                true
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                _error.value = "Could not create a secure recovery backup. The original file was kept."
+                false
+            }
+        }
+    }
+
     private suspend fun writeUnlocked(list: List<VpnProfile>) {
         if (unreadableFile) return
         withContext(io) {
             if (preserved.isNotEmpty() && !backedUp && file.exists()) {
-                val stamp = System.currentTimeMillis()
-                val bak = File(file.parentFile, "profiles.json.bak-$stamp")
-                file.copyTo(bak, overwrite = false)
+                // Migrate readable entries into sealed envelopes before backup.
+                // Also encrypt the complete document so opaque broken entries
+                // can never expose plaintext or other sensitive fields.
+                val original = file.readBytes()
+                val parsed = ProfileDocuments.parse(original.toString(Charsets.UTF_8), sealer)
+                val migrated = if (parsed.unreadableFile) original else
+                    ProfileDocuments.serialize(parsed.profiles, parsed.preserved, sealer).toByteArray(Charsets.UTF_8)
+                backupBytes(migrated)
                 backedUp = true
             }
-            val text = ProfileDocuments.serialize(list, preserved, sealer)
-            val tmp = File(file.parentFile, "profiles.json.tmp")
-            try {
-                FileOutputStream(tmp).use { stream ->
-                    stream.write(text.toByteArray(Charsets.UTF_8))
-                    stream.flush()
-                    syncFile(stream)
+            writeAtomic(file, ProfileDocuments.serialize(list, preserved, sealer))
+        }
+    }
+
+    private fun backupBytes(original: ByteArray) {
+        val envelope = ProfileDocuments.envelope(Base64.getEncoder().encodeToString(original), sealer).apply {
+            addProperty("kind", "profile-backup")
+            addProperty("encoding", "base64")
+        }
+        val backup = File(file.parentFile, "profiles.json.bak-${System.currentTimeMillis()}-${UUID.randomUUID()}")
+        writeAtomic(backup, envelope.toString())
+        val older = file.parentFile?.listFiles { candidate ->
+            candidate.isFile && candidate.name.startsWith("profiles.json.bak-") &&
+                !candidate.name.endsWith(".tmp") && candidate != backup
+        }.orEmpty().sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
+        // Convert retained older copies to the same outer sealed format.
+        older.take(BACKUP_LIMIT - 1).forEach { existing ->
+            val bytes = existing.readBytes()
+            val alreadySealed = runCatching {
+                val obj = com.google.gson.JsonParser.parseString(bytes.toString(Charsets.UTF_8)).asJsonObject
+                obj.get("kind")?.asString == "profile-backup" &&
+                    obj.get("encoding")?.asString == "base64" &&
+                    obj.get("version")?.asInt == 1 &&
+                    obj.get("ciphertext")?.asString?.startsWith(ProfileSealFormat.PREFIX) == true
+            }.getOrDefault(false)
+            if (!alreadySealed) {
+                val sealed = ProfileDocuments.envelope(Base64.getEncoder().encodeToString(bytes), sealer).apply {
+                    addProperty("kind", "profile-backup")
+                    addProperty("encoding", "base64")
                 }
-                // Same filesystem rename replaces the destination atomically.
-                // Never fall back to truncating the only copy of the profiles.
-                check(tmp.renameTo(file)) { "Could not replace encrypted profile file." }
-            } finally {
-                tmp.delete()
+                writeAtomic(existing, sealed.toString())
             }
         }
+        older.drop(BACKUP_LIMIT - 1).forEach { it.delete() }
+    }
+
+    private fun writeAtomic(target: File, text: String) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        try {
+            FileOutputStream(tmp).use { stream ->
+                stream.write(text.toByteArray(Charsets.UTF_8))
+                stream.flush()
+                syncFile(stream)
+            }
+            check(tmp.renameTo(target)) { "Could not replace encrypted profile file." }
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    companion object {
+        const val BACKUP_LIMIT = 5
     }
 }

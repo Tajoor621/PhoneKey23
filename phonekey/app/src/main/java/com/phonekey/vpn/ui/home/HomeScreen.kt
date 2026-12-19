@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import com.phonekey.vpn.R
 import com.phonekey.vpn.domain.model.Session
 import com.phonekey.vpn.domain.model.TunnelStatus
@@ -50,6 +51,7 @@ fun HomeScreen(
     onToggle: () -> Unit,
     onChooseProfile: () -> Unit,
     profileNotice: String? = null,
+    onRecoverStorage: (() -> Unit)? = null,
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(session.status, session.sinceEpochMs) {
@@ -88,6 +90,7 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        onRecoverStorage?.let { TextButton(onClick = it) { Text("Recover profile storage") } }
         Spacer(Modifier.height(28.dp))
         Text(
             when (session.status) {

@@ -19,6 +19,46 @@ import kotlin.test.assertTrue
 
 class ProfileRepositoryTest {
     @Test
+    fun confirmedRecoveryPreservesEncryptedExactBackupAndAllowsWrites() = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("phonekey-recovery").toFile()
+        val original = "broken document containing sensitive profile text: " + SAMPLE
+        val file = File(dir, "profiles.json").apply { writeText(original) }
+        val sealer = FakeSealer()
+        val repo = ProfileRepository(file, CoroutineScope(SupervisorJob() + Dispatchers.Default), sealer)
+        repo.awaitLoaded()
+        assertTrue(repo.recoveryAvailable.value)
+        assertFalse(repo.recoverUnreadable(confirmed = false))
+        assertEquals(original, file.readText())
+        assertTrue(repo.recoverUnreadable(confirmed = true))
+        assertFalse(repo.recoveryAvailable.value)
+        assertEquals("[]", file.readText())
+        val backup = dir.listFiles { f -> f.name.startsWith("profiles.json.bak-") }!!.single()
+        assertFalse(backup.readText().contains("PrivateKey"))
+        val decoded = ProfileDocuments.openEnvelope(com.google.gson.JsonParser.parseString(backup.readText()), sealer)
+        assertEquals(original, Base64.getDecoder().decode(decoded).toString(Charsets.UTF_8))
+        assertTrue(repo.upsert(VpnProfile(name = "Fresh", protocol = Protocol.WIREGUARD, rawConfig = SAMPLE)))
+    }
+
+    @Test
+    fun retainsOnlyFiveEncryptedRecoveryBackups() = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("phonekey-retention").toFile()
+        val file = File(dir, "profiles.json")
+        repeat(7) { index ->
+            file.writeText("unreadable-" + index + SAMPLE)
+            val repo = ProfileRepository(file, CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeSealer())
+            repo.awaitLoaded()
+            assertTrue(repo.recoverUnreadable(confirmed = true))
+        }
+        val backups = dir.listFiles { f -> f.name.startsWith("profiles.json.bak-") }!!
+        assertEquals(5, backups.size)
+        assertTrue(backups.all { !it.readText().contains("PrivateKey") })
+        assertTrue(backups.any { backup ->
+            val decoded = ProfileDocuments.openEnvelope(com.google.gson.JsonParser.parseString(backup.readText()), FakeSealer())
+            Base64.getDecoder().decode(decoded).toString(Charsets.UTF_8).startsWith("unreadable-6")
+        })
+    }
+
+    @Test
     fun syncOccursBeforeRenameAndFailureKeepsPreviousFile() = runBlocking {
         val dir = java.nio.file.Files.createTempDirectory("phonekey-sync").toFile()
         val file = File(dir, "profiles.json").apply { writeText("[]") }
@@ -101,7 +141,11 @@ class ProfileRepositoryTest {
         assertTrue(saved.contains("Renamed"))
         val backups = dir.listFiles { candidate -> candidate.name.startsWith("profiles.json.bak-") }.orEmpty()
         assertEquals(1, backups.size)
-        assertTrue(backups[0].readText().contains("pk1:CORRUPT"))
+        // Backups now have an outer encryption envelope. Verify the preserved
+        // corrupt record after decoding, rather than requiring exposed bytes.
+        assertFalse(backups[0].readText().contains("pk1:CORRUPT"))
+        val decoded = ProfileDocuments.openEnvelope(com.google.gson.JsonParser.parseString(backups[0].readText()), sealer)
+        assertTrue(Base64.getDecoder().decode(decoded).toString(Charsets.UTF_8).contains("pk1:CORRUPT"))
     }
 
     @Test

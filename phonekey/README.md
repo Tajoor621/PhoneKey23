@@ -32,7 +32,7 @@ The in-app kill-switch setting retries a dropped WireGuard session and can hold 
 
 ## Key storage
 
-Profile config text is sealed with AES-GCM using a key generated in Android Keystore and stored in a versioned JSON envelope. Readable legacy entries migrate on load; a plaintext value beginning with pk1: is not treated as already encrypted. The key is not stored in `profiles.json`. Backup/device transfer is disabled. The native main window, QR display and scanner request FLAG_SECURE, blocking screenshots where Android honors the flag. Exported files remain sensitive. Reinstalling the app can make old encrypted profile data unrecoverable; export profiles securely before reinstalling or changing devices.
+Profile config text is sealed with AES-GCM using a key generated in Android Keystore and stored in a versioned JSON envelope. Readable legacy entries migrate on load; a plaintext value beginning with pk1: is not treated as already encrypted. The key is not stored in `profiles.json`. Android backup/device transfer is disabled. If profile storage is unreadable, Home offers a confirmed backup-and-reset action. PhoneKey keeps up to five encrypted recovery backups in its app-private directory; an unsuccessful backup never permits reset. The native main window, QR display and scanner request FLAG_SECURE, blocking screenshots where Android honors the flag. Exported files remain sensitive. Reinstalling the app can make old encrypted profile data unrecoverable; export profiles securely before reinstalling or changing devices.
 
 ## Split tunneling
 

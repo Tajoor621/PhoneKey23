@@ -37,6 +37,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
     val brokenProfiles = container.profileRepository.broken
     val profilesLoading = container.profileRepository.loading
     val profileError = container.profileRepository.error
+    val recoveryAvailable = container.profileRepository.recoveryAvailable
     val settings = container.settingsRepository.settings.catch { note("Could not read saved settings.") }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -125,6 +126,18 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch { saveSettings(transform) }
+    }
+
+    fun recoverProfiles() {
+        if (tunnelActive()) {
+            note("Disconnect before recovering profile storage.")
+            return
+        }
+        viewModelScope.launch {
+            if (!savedSuccessfully(container.profileRepository.recoverUnreadable(confirmed = true))) return@launch
+            saveSettings { it.copy(selectedProfileId = null) }
+            note("Storage reset after creating a secure backup. Import a new profile.")
+        }
     }
 
     fun importText(text: String, suggestedName: String? = null) {

@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +75,8 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         val broken by vm.brokenProfiles.collectAsStateWithLifecycle()
         val profilesLoading by vm.profilesLoading.collectAsStateWithLifecycle()
         val profileError by vm.profileError.collectAsStateWithLifecycle()
+        val recoveryAvailable by vm.recoveryAvailable.collectAsStateWithLifecycle()
+        var confirmRecovery by remember { mutableStateOf(false) }
         val settings by vm.settings.collectAsStateWithLifecycle()
         val selected by vm.selected.collectAsStateWithLifecycle()
         val backStack by nav.currentBackStackEntryAsState()
@@ -230,6 +234,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                             !profileError.isNullOrBlank() -> profileError
                             else -> null
                         },
+                        onRecoverStorage = if (recoveryAvailable) ({ confirmRecovery = true }) else null,
                         onToggle = {
                             if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.killSwitchHold || session.reconnecting) {
                                 vm.disconnect()
@@ -293,6 +298,15 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                     )
                 }
             }
+        }
+        if (confirmRecovery) {
+            AlertDialog(
+                onDismissRequest = { confirmRecovery = false },
+                title = { Text("Move unreadable profiles aside?") },
+                text = { Text("PhoneKey will create an encrypted backup of the current file before resetting profile storage. If a backup cannot be created, the original file is kept. You will need to import profiles again.") },
+                confirmButton = { TextButton(onClick = { confirmRecovery = false; vm.recoverProfiles() }) { Text("Back up and reset") } },
+                dismissButton = { TextButton(onClick = { confirmRecovery = false }) { Text("Cancel") } },
+            )
         }
         QrDialog(qrProfile) { qrProfile = null }
         DeleteDialog(
