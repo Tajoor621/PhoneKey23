@@ -1,3 +1,9 @@
+# PhoneKey23 repository maintenance
+
+For Android, GitHub Pages and repository maintenance, follow the owner's explicit engineering brief: baseline first, a dedicated review branch, small commits, no secrets, actual tests, and honest verification. Preserve the preview shell and its active build/test inputs as a separate companion surface; the instructions below apply when operating that preview. Owner-supplied app logo assets may replace the app icon (including its preview fallback), not platform attribution. Generated preview output and unrelated skill documents are removable only after reference checks and acceptance verification. Real VPN functionality requires the native app and a server; never claim a web connection or fabricate a handshake. No commit or merge to main without express authorization.
+
+---
+
 # App Builder Workspace
 
 **The single source of truth** for the App Builder sandbox contract. You are

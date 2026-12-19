@@ -1,0 +1,7 @@
+# D2 — preserve the working preview shell
+
+The Pages deployment is static: `docs/index.html`, supporting HTML/CSS/JS, paths, icons, manifest, and service worker; `docs/.nojekyll` is required. The browser companion build is distinct: `src/`, `public/`, `vite.config.ts`, scripts, server middleware, auth scaffold, migrations, and dependencies. Baseline `npm run build` generated `.vercel/output/nitro.json`. Retain `vercel.json`, `startup.sh`, `.vercel/` ignore, and preview shell. `scripts/with-app-env.mjs`, `scripts/check-auth-invariant.mjs`, and auth client reference `.grok/app-env.json`. `scripts/preview.mjs` writes `.grok/preview.log`; it is generated, not a required input. `scripts/grok-pwa-plugin.test.mjs` reads middleware and `public/__grok/icon-180.png`. Keep both favicon paths: Pages HTML/service worker and companion head reference them independently despite identical bytes. Retain real Pages screenshots and unrelated evidence unless proven unused. Do not remove production shell, migrations/auth, or prewired auth helpers; the project uses no accounts.
+
+Do not delete historical audit information: move the existing Android baseline to this directory and update the relative link. Retain all build files, lockfiles, LICENSE, and CI scripts.
+
+The owner authorized reconciling legacy AGENTS rules. The new maintenance scope works alongside the preview contract, and permits replacing app-specific icon assets while retaining platform attribution and preview code.
