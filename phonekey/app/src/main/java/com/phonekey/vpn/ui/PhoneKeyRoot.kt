@@ -4,11 +4,17 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.VpnService
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
@@ -65,7 +71,12 @@ private val tabs = listOf(
 )
 
 @Composable
-fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
+fun PhoneKeyRoot(
+    connectTick: Int = 0,
+    vm: PhoneKeyViewModel = viewModel(),
+    incomingUris: List<Uri> = emptyList(),
+    onIncomingHandled: () -> Unit = {},
+) {
     PhoneKeyTheme {
         val context = LocalContext.current
         val nav = rememberNavController()
@@ -77,6 +88,13 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         val profileError by vm.profileError.collectAsStateWithLifecycle()
         val recoveryAvailable by vm.recoveryAvailable.collectAsStateWithLifecycle()
         val duplicate by vm.pendingDuplicate.collectAsStateWithLifecycle()
+        val importResults by vm.fileImportResults.collectAsStateWithLifecycle()
+        var pendingFiles by rememberSaveable { mutableStateOf(arrayListOf<Uri>()) }
+        val filesToConfirm = incomingUris.ifEmpty { pendingFiles }
+        fun clearPendingFiles() {
+            pendingFiles = arrayListOf()
+            onIncomingHandled()
+        }
         var confirmRecovery by remember { mutableStateOf(false) }
         val settings by vm.settings.collectAsStateWithLifecycle()
         val selected by vm.selected.collectAsStateWithLifecycle()
@@ -114,8 +132,8 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                 continueConnect()
             }
         }
-        val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) vm.importUri(uri)
+        val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) pendingFiles = ArrayList(uris)
         }
         val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
             result.contents?.let { vm.importQr(it) }
@@ -140,8 +158,8 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
             if (uri == null) return@rememberLauncherForActivityResult
             vm.exportTo(uri)
         }
-        val importBundle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) vm.importUri(uri)
+        val importBundle = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) pendingFiles = ArrayList(uris)
         }
 
         fun startScan() {
@@ -299,6 +317,40 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                     )
                 }
             }
+        }
+        if (filesToConfirm.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { clearPendingFiles() },
+                title = { Text("Import selected files?") },
+                text = { Text("Import ${filesToConfirm.size} selected content document(s). PhoneKey will validate each and show the result. Matching configs can be skipped or replaced; profile lists skip matching entries.") },
+                confirmButton = { TextButton(onClick = {
+                    val files = filesToConfirm.toList()
+                    clearPendingFiles()
+                    vm.importUris(files, replaceDuplicates = false)
+                }) { Text("Skip duplicates") } },
+                dismissButton = {
+                    Column {
+                        TextButton(onClick = {
+                            val files = filesToConfirm.toList()
+                            clearPendingFiles()
+                            vm.importUris(files, replaceDuplicates = true)
+                        }) { Text("Replace duplicates") }
+                        TextButton(onClick = { clearPendingFiles() }) { Text("Cancel") }
+                    }
+                },
+            )
+        }
+        importResults?.let { results ->
+            AlertDialog(
+                onDismissRequest = { vm.dismissFileImportResults() },
+                title = { Text("Import results") },
+                text = {
+                    Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                        Text(results.joinToString("\n\n"))
+                    }
+                },
+                confirmButton = { TextButton(onClick = { vm.dismissFileImportResults() }) { Text("Close") } },
+            )
         }
         duplicate?.let { match ->
             AlertDialog(

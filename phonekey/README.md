@@ -9,7 +9,7 @@ Project page, which does not itself connect a VPN: [https://tajoor621.github.io/
 ## Android capabilities
 
 - Foreground `VpnService` implemented by `PhoneKeyVpnService` and driven by WireGuard `GoBackend`.
-- WireGuard profile import from a `.conf` file, QR code, paste, or manual form. QR scans use the endpoint host and an available numeric suffix. Matching single-config imports offer Skip or Replace, retaining distinct client profiles on the same server. The manual form supports a single peer and optional ListenPort; use file/paste/QR for multiple peers.
+- WireGuard profile import from one or multiple `.conf` files, QR code, paste, or manual form. External Open with / Share content documents show confirmation before import; multi-file import displays individual results. Provider MIME behavior requires device verification. QR scans use the endpoint host and an available numeric suffix. Matching single-config imports offer Skip or Replace, retaining distinct client profiles on the same server. The manual form supports a single peer and optional ListenPort; use file/paste/QR for multiple peers.
 - Profile editing, selection, deletion, QR display and JSON export/import.
 - Notification actions, Quick Settings tile and optional auto-connect behavior. Connect attempts can be cancelled; permission prompts return to the connection flow.
 - Xray/V2Ray and SSTP are deliberately rejected because their tunnel engines are not implemented.
