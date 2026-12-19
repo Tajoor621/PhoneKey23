@@ -142,7 +142,7 @@
         <ol class="steps">
           <li><b>01</b><div><strong>Install the Android APK.</strong> Find the newest passing <a href="https://github.com/Tajoor621/PhoneKey23/releases">debug QA prerelease</a> (1.2.3 or newer), or use the existing <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0">Release 1.2.0</a>, which attaches <a href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"><code>app-debug.apk</code></a>, a debug-signed test build for Android 7.0 through Android 17. It is not a Play Store package and it is not the signed production file. A signed <code>PhoneKey23-release.apk</code> is published only when the release signing secrets are configured. The older <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2">v1.0.2</a> file needs Android 8.0 and uses a different debug certificate, so it will not update in place.</div></li>
           <li><b>02</b><div><strong>Bring a real WireGuard profile.</strong> Get a <code>.conf</code> from your own server or from a provider that gives you WireGuard, not from this project. Placeholder hosts such as <code>example.com</code> and documentation addresses are rejected.</div></li>
-          <li><b>03</b><div><strong>Import it on the phone.</strong> Use the file picker, scan the profile QR code, or type the keys into the form. Then pick that profile.</div></li>
+          <li><b>03</b><div><strong>Import it on the phone.</strong> Select one or multiple files, scan a profile QR code, paste a configuration, or use the single-peer form. Then pick that profile.</div></li>
           <li><b>04</b><div><strong>Approve Android’s VPN prompt and connect.</strong> The app reports connected only after a WireGuard peer handshake. If none arrives within 25 seconds, it stays disconnected and tells you to check the endpoint, keys, UDP port, and server. Tap the power control to cancel the attempt.</div></li>
         </ol>
         <fieldset class="checks">
@@ -208,12 +208,12 @@
           <li class="feature">
             <span class="index">02</span>
             <h3>Profiles you can actually manage</h3>
-            <p>Import a <code>.conf</code>, a QR code, or a typed form. Edit, select, and delete profiles. Show a QR, or export and import a JSON list. Both the QR and the JSON include private keys.</p>
+            <p>Import one or multiple <code>.conf</code> files, scan a QR code, paste a config, or use the single-peer form with optional ListenPort. Confirm shared content files; matching profiles can be skipped or replaced. Edit, select, and delete profiles. Show a QR, or export and import a JSON list. Both the QR and the JSON include private keys.</p>
           </li>
           <li class="feature">
             <span class="index">03</span>
             <h3>Keys sealed on the device</h3>
-            <p>Profile text is encrypted with AES-GCM. The key is created in Android Keystore and is not written into the profile file. Backup and device transfer of app data are disabled.</p>
+            <p>Profile text is encrypted with AES-GCM in a versioned envelope. An unreadable store can be reset only after confirmed encrypted backup creation. The key is created in Android Keystore and is not written into the profile file. Backup and device transfer of app data are disabled.</p>
           </li>
           <li class="feature">
             <span class="index">04</span>

@@ -82,16 +82,16 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
         return success
     }
 
-    private fun validationError(profile: VpnProfile): String? = try {
+    private suspend fun validationError(profile: VpnProfile): String? = withContext(Dispatchers.Default) { try {
         Config.parse(ByteArrayInputStream(
             ConfigTexts.withApplicationFilter(profile.rawConfig, emptyList(), false).toByteArray(Charsets.UTF_8),
         ))
         null
     } catch (error: Exception) {
         WireGuardConfigErrors.describe(error)
-    }
+    } }
 
-    private fun validate(profile: VpnProfile): Boolean {
+    private suspend fun validate(profile: VpnProfile): Boolean {
         val reason = validationError(profile)
         if (reason != null) note(reason)
         return reason == null

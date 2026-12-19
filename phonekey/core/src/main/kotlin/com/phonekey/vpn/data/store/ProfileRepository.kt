@@ -24,9 +24,9 @@ import java.util.UUID
  * Profile list sealed at rest. Load runs on [scope], not on the caller of the
  * constructor, so Application.onCreate does not decrypt on the main thread.
  *
- * A file that cannot be parsed is never overwritten. An entry that cannot be
- * decrypted is kept byte-for-byte, and the original file is copied to
- * profiles.json.bak-<timestamp> before the first later write.
+ * An unreadable file is never overwritten without explicit, confirmed recovery.
+ * Undecryptable entries are preserved; prior storage is backed up in an outer
+ * encrypted envelope before the first later write.
  */
 class ProfileRepository(
     private val file: File,
@@ -229,7 +229,8 @@ class ProfileRepository(
                 obj.get("kind")?.asString == "profile-backup" &&
                     obj.get("encoding")?.asString == "base64" &&
                     obj.get("version")?.asInt == 1 &&
-                    obj.get("ciphertext")?.asString?.startsWith(ProfileSealFormat.PREFIX) == true
+                    obj.get("ciphertext")?.asString?.startsWith(ProfileSealFormat.PREFIX) == true &&
+                    runCatching { Base64.getDecoder().decode(ProfileDocuments.openEnvelope(obj, sealer)); true }.getOrDefault(false)
             }.getOrDefault(false)
             if (!alreadySealed) {
                 val sealed = ProfileDocuments.envelope(Base64.getEncoder().encodeToString(bytes), sealer).apply {

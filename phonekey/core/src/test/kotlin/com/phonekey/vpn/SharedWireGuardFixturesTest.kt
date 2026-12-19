@@ -12,7 +12,6 @@ class SharedWireGuardFixturesTest {
         val fixtures = javaClass.getResourceAsStream("/wireguard-fixtures.json")!!
             .bufferedReader().use { JsonParser.parseReader(it).asJsonArray }
         val privateKey = Base64.getEncoder().encodeToString(ByteArray(32) { 19 })
-        val publicKey = Base64.getEncoder().encodeToString(ByteArray(32) { 27 })
         for (fixture in fixtures) {
             val c = fixture.asJsonObject
             val id = c.get("id").asString
@@ -24,8 +23,9 @@ class SharedWireGuardFixturesTest {
                 iface.forEach { appendLine(it) }
                 val peers = c.getAsJsonArray("peers")?.map { p -> p.asJsonArray.map { it.asString } }
                     ?: listOf(listOf("AllowedIPs = 0.0.0.0/0", "Endpoint = localhost:51820"))
-                peers.forEach { peer ->
+                peers.forEachIndexed { index, peer ->
                     appendLine("[Peer]")
+                    val publicKey = Base64.getEncoder().encodeToString(ByteArray(32) { (27 + index).toByte() })
                     appendLine("PublicKey = $publicKey")
                     peer.forEach { appendLine(it) }
                 }

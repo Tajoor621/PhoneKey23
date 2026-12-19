@@ -47,15 +47,15 @@ class MainActivity : ComponentActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun importUrisFrom(intent: Intent?): List<Uri> {
-        if (intent == null) return emptyList()
+    private fun importUrisFrom(intent: Intent?): List<Uri> = runCatching {
+        if (intent == null) return@runCatching emptyList()
         val uriList = when (intent.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
             Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
-            else -> return emptyList()
+            else -> return@runCatching emptyList()
         }
         val clips = intent.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } }.orEmpty()
-        return (uriList + clips).filter { it.scheme == "content" }.distinct()
-    }
+        (uriList + clips).filter { it.scheme == "content" }.distinct()
+    }.getOrDefault(emptyList())
 }

@@ -73,7 +73,7 @@ fun HomeScreen(
         Image(
             painter = painterResource(R.drawable.phonekey_logo),
             contentDescription = "Ali Mubarik Chauffeur gold car and wings logo",
-            modifier = Modifier.width(240.dp).height(127.dp),
+            modifier = Modifier.width(180.dp).height(95.dp),
         )
         Spacer(Modifier.height(10.dp))
         Text("PhoneKey", style = MaterialTheme.typography.headlineMedium)

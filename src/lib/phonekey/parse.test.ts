@@ -65,11 +65,10 @@ const sharedFixtures = JSON.parse(readFileSync(new URL("../../../phonekey/core/s
 for (const fixture of sharedFixtures) {
   test("shared fixture: " + fixture.id, () => {
     const syntheticPrivate = Buffer.alloc(32, 19).toString("base64");
-    const syntheticPublic = Buffer.alloc(32, 27).toString("base64");
     const raw = fixture.raw ?? [
       "[Interface]", "PrivateKey = " + syntheticPrivate, ...(fixture.interface ?? ["Address = 10.0.0.2/32"]),
       ...(fixture.peers ?? [["AllowedIPs = 0.0.0.0/0", "Endpoint = localhost:51820"]])
-        .flatMap(peer => ["[Peer]", "PublicKey = " + syntheticPublic, ...peer]),
+        .flatMap((peer, index) => ["[Peer]", "PublicKey = " + Buffer.alloc(32, 27 + index).toString("base64"), ...peer]),
     ].join("\n");
     if (fixture.expected === "valid") assert.equal(importConfig(raw).protocol, "WIREGUARD");
     else assert.throws(() => importConfig(raw), error => error instanceof Error && error.message.toLowerCase().includes(fixture.expected.toLowerCase()));
