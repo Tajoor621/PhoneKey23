@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.phonekey.vpn.PhoneKeyApp
 import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.data.parser.WireGuardFields
+import com.phonekey.vpn.data.vpn.WireGuardConfigErrors
 import com.phonekey.vpn.domain.model.AppSettings
 import com.phonekey.vpn.domain.model.ProtocolPolicy
 import com.phonekey.vpn.domain.model.TunnelStatus
@@ -81,8 +82,8 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                 ConfigTexts.withApplicationFilter(profile.rawConfig, emptyList(), false).toByteArray(Charsets.UTF_8),
             ))
             true
-        } catch (_: Exception) {
-            bannerFlow.value = "WireGuard could not parse this profile. Check keys, addresses, DNS, endpoint, and options."
+        } catch (error: Exception) {
+            bannerFlow.value = WireGuardConfigErrors.describe(error)
             false
         }
     }

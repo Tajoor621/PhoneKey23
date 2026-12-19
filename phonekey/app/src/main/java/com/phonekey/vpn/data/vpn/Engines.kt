@@ -127,10 +127,8 @@ class WireGuardEngine(
             ))
             val config = try {
                 Config.parse(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)))
-            } catch (_: Exception) {
-                throw IllegalArgumentException(
-                    "WireGuard rejected this config. Check keys, addresses, DNS, endpoints, and configuration options.",
-                )
+            } catch (error: Exception) {
+                throw IllegalArgumentException(WireGuardConfigErrors.describe(error))
             }
             lateinit var tunnel: NamedTunnel
             tunnel = NamedTunnel(ConfigTexts.tunnelName(profile)) { state ->
