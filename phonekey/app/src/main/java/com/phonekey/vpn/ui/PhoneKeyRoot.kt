@@ -38,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.phonekey.vpn.R
+import com.phonekey.vpn.SecureCaptureActivity
 import com.phonekey.vpn.domain.model.ProtocolPolicy
 import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.domain.model.TunnelStatus
@@ -125,7 +126,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                     setPrompt("Scan a WireGuard config")
                     setBeepEnabled(false)
                     setOrientationLocked(false)
-                    setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity::class.java)
+                    setCaptureActivity(SecureCaptureActivity::class.java)
                 },
             )
         }

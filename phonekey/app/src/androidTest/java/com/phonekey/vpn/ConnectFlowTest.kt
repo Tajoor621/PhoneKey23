@@ -10,6 +10,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import android.content.Intent
 import android.net.VpnService
+import android.view.WindowManager
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.phonekey.vpn.data.store.ProfileCipher
 import com.phonekey.vpn.service.PhoneKeyVpnService
@@ -31,6 +33,15 @@ import org.junit.runner.RunWith
 class ConnectFlowTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun nativeActivitySetsSecureWindow() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            }
+        }
+    }
 
     @Test
     fun prefixInPlaintextDoesNotBypassKeystoreEncryption() {

@@ -7,6 +7,7 @@
 - G3: Surface native parser section, field and reason, without raw exception text or private keys.
 - G2/G23: Validate literal IP/CIDR fields, DNS, MTU and ListenPort in both parsers using shared regression fixtures.
 - G8: Add optional ListenPort to the single-peer manual form and document multi-peer import.
+- G9: Request secure windows for native profile screens, QR dialogs, camera scanning and export flow.
 - G11: Store encrypted profile configs in a versioned JSON envelope; migrate readable legacy entries and encrypt plaintext beginning with pk1:.
 - G12: Reject an empty include-only split list at the engine boundary and filter generation; disabled split tunneling never sends include-only options.
 - G13: Flush and fsync temporary encrypted profile files before atomic replacement; retain the previous file on sync failure.
