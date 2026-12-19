@@ -46,8 +46,8 @@ android {
         applicationId = "com.phonekey.vpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.2.3"
+        versionCode = 9
+        versionName = "1.2.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

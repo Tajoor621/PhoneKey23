@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4 — functional review branch
+
+- G20: Ignore private configuration and signing files throughout the repository.
+- G21: Check versionCode against the prior production tag and versionName against this changelog.
+
 ## 1.2.3 — repository reliability audit
 
 - Preserve distinct VPN configurations that share a provider's WireGuard server key; skip only matching normalized configurations in profile-list import.

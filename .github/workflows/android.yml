@@ -2,7 +2,7 @@ name: Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, fully-functional]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -37,15 +37,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
+      - name: Enforce release version
+        run: node scripts/check-phonekey-version.mjs
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - name: Build web companion
-        run: npm run build:dev
+        run: npm run build
 
   compose-tests:
     needs: [debug-apk]

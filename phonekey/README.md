@@ -1,6 +1,6 @@
 # PhoneKey23 for Android
 
-Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Source version 1.2.3. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
+Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Source version 1.2.4. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
 
 Project page, which does not itself connect a VPN: [https://tajoor621.github.io/PhoneKey23/](https://tajoor621.github.io/PhoneKey23/). The line on the repository is **Chaabi jo aapko Jorhy Apno sy** — the key that joins you with your own.
 

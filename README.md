@@ -9,7 +9,7 @@ PhoneKey23 is a native Android WireGuard VPN client. It is free software: no ads
 - Android package: `com.phonekey.vpn`
 - In-app name: PhoneKey
 - Android minimum: API 24 (Android 7.0), target API 37 (Android 17)
-- Current source version: 1.2.3
+- Current source version: 1.2.4
 - Build: Kotlin, Jetpack Compose, JDK 17
 - Project page: [PhoneKey23](https://tajoor621.github.io/PhoneKey23/)
 - APK and source archive: [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases)
