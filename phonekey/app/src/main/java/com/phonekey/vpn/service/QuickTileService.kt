@@ -40,7 +40,7 @@ class QuickTileService : TileService() {
                     val tile = qsTile ?: return@collect
                     tile.state = when {
                         session.status == TunnelStatus.CONNECTED ||
-                            session.status == TunnelStatus.CONNECTING || session.killSwitchHold -> Tile.STATE_ACTIVE
+                            session.status == TunnelStatus.CONNECTING || session.killSwitchHold || session.reconnecting -> Tile.STATE_ACTIVE
                         selectedId == null -> Tile.STATE_INACTIVE
                         else -> Tile.STATE_INACTIVE
                     }
@@ -51,6 +51,7 @@ class QuickTileService : TileService() {
                             selectedId == null -> "No profile"
                             session.status == TunnelStatus.CONNECTED -> session.profileName ?: "Connected"
                             session.status == TunnelStatus.CONNECTING -> "Connecting"
+                            session.reconnecting -> "Reconnecting"
                             session.status == TunnelStatus.ERROR -> "Error"
                             else -> "Off"
                         }
@@ -70,7 +71,7 @@ class QuickTileService : TileService() {
         super.onClick()
         val app = application as PhoneKeyApp
         val session = app.container.vpnRepository.session.value
-        if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.killSwitchHold) {
+        if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.killSwitchHold || session.reconnecting) {
             app.container.vpnRepository.disconnect()
             return
         }

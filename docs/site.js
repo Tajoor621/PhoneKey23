@@ -23,3 +23,33 @@
     });
   });
 })();
+
+(function () {
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    var script = document.currentScript;
+    if (script) {
+      navigator.serviceWorker.register(new URL("sw.js", script.src))
+        .catch(function (error) { console.warn("Offline guide unavailable", error); });
+    }
+  }
+
+  var install = document.querySelector("[data-install-guide]");
+  if (!install) return;
+  var pending = null;
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();
+    pending = event;
+    install.hidden = false;
+  });
+  install.addEventListener("click", async function () {
+    if (!pending) return;
+    var prompt = pending;
+    pending = null;
+    install.hidden = true;
+    await prompt.prompt();
+  });
+  window.addEventListener("appinstalled", function () {
+    pending = null;
+    install.hidden = true;
+  });
+})();

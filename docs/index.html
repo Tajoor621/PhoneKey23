@@ -25,10 +25,11 @@
   <meta name="twitter:description" content="Free Android WireGuard client. No ads, no account, no tracking. The website does not connect a VPN." />
   <meta name="twitter:image" content="https://tajoor621.github.io/PhoneKey23/og.png" />
   <meta name="twitter:image:alt" content="PhoneKey23, a native Android WireGuard VPN client. The website does not connect a VPN." />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="stylesheet" href="site.css" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self' 'sha256-sJKzmlCHHObvN6pvI5lGEyUauXayXhRQKpZ8XehefEM='; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; script-src 'self' 'sha256-LsG31BkirZP4KY/nQgG+x1vq3K7q36pCsFBIfZx7ULw='; base-uri 'self'; form-action 'none'; object-src 'none'" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -37,7 +38,7 @@
     "alternateName": ["PhoneKey", "Chaabi jo aapko Jorhy Apno sy"],
     "applicationCategory": "SecurityApplication",
     "operatingSystem": "Android 7.0 through Android 17",
-    "softwareVersion": "1.2.0",
+    "softwareVersion": "1.2.2",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "isAccessibleForFree": true,
     "offers": {
@@ -45,7 +46,7 @@
       "price": "0",
       "priceCurrency": "USD"
     },
-    "downloadUrl": "https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk",
+    "downloadUrl": "https://github.com/Tajoor621/PhoneKey23/releases",
     "codeRepository": "https://github.com/Tajoor621/PhoneKey23",
     "url": "https://tajoor621.github.io/PhoneKey23/",
     "description": "Native Android WireGuard VPN client. The website is a project and download page and does not connect a VPN. No ads, subscription, account, or tracking. You bring your own server.",
@@ -76,6 +77,7 @@
         <a href="#features">Features</a>
         <a href="#protocols">Protocols</a>
         <a href="#install">Install</a>
+        <a href="#providers">Get a profile</a>
         <a href="#limits">Limits</a>
         <a href="https://github.com/Tajoor621/PhoneKey23">Source</a>
       </nav>
@@ -93,11 +95,12 @@
           <p class="lede">PhoneKey23 is free software for a WireGuard server you already run or trust. No ads, no subscription, no account, and no tracking. The private key stays on the phone.</p>
           <aside class="notice" aria-labelledby="site-limit">
             <strong id="site-limit">This website does not connect a VPN.</strong>
-            <p>It is a project and download page. Nothing here can change your IP address, route traffic, or start Android’s VPN service. A tunnel starts only in the installed app, after you import a real WireGuard profile and approve the system VPN prompt. PhoneKey23 does not ship a server.</p>
+            <p>It is an installable project and setup guide with offline access. Nothing here can change your IP address, route traffic, or start Android’s VPN service. A tunnel starts only in the installed app, after you import a real WireGuard profile and approve the system VPN prompt. PhoneKey23 does not ship a server.</p>
           </aside>
           <div class="actions">
             <a class="button" href="https://github.com/Tajoor621/PhoneKey23/releases">Download the APK</a>
-            <a class="button secondary" href="https://github.com/Tajoor621/PhoneKey23">View the source</a>
+            <a class="button secondary" href="#providers">Get a VPN profile</a>
+            <button type="button" class="button secondary" data-install-guide hidden>Install setup guide</button>
           </div>
         </div>
         <figure class="device">
@@ -127,7 +130,7 @@
       <ul class="spec">
         <li><span>Package</span><strong>com.phonekey.vpn</strong></li>
         <li><span>Android</span><strong>7.0–17 (API 24–37)</strong></li>
-        <li><span>Version</span><strong>1.2.0 source</strong></li>
+        <li><span>Version</span><strong>1.2.2 source</strong></li>
         <li><span>License</span><strong>Apache-2.0</strong></li>
       </ul>
     </section>
@@ -139,7 +142,7 @@
           <p>The app is the client. The server is yours. Without a working WireGuard endpoint and a valid peer, PhoneKey23 has nothing to connect to.</p>
         </div>
         <ol class="steps">
-          <li><b>01</b><div><strong>Install the Android APK.</strong> Find the newest passing <a href="https://github.com/Tajoor621/PhoneKey23/releases">debug QA prerelease</a> (1.2.1 or newer), or use the existing <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0">Release 1.2.0</a> attaches <a href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"><code>app-debug.apk</code></a>, a debug-signed test build for Android 7.0 through Android 17. It is not a Play Store package and it is not the signed production file. A signed <code>PhoneKey23-release.apk</code> is published only when the release signing secrets are configured. The older <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2">v1.0.2</a> file needs Android 8.0 and uses a different debug certificate, so it will not update in place.</div></li>
+          <li><b>01</b><div><strong>Install the Android APK.</strong> Find the newest passing <a href="https://github.com/Tajoor621/PhoneKey23/releases">debug QA prerelease</a> (1.2.2 or newer), or use the existing <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0">Release 1.2.0</a> attaches <a href="https://github.com/Tajoor621/PhoneKey23/releases/download/v1.2.0/app-debug.apk"><code>app-debug.apk</code></a>, a debug-signed test build for Android 7.0 through Android 17. It is not a Play Store package and it is not the signed production file. A signed <code>PhoneKey23-release.apk</code> is published only when the release signing secrets are configured. The older <a href="https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2">v1.0.2</a> file needs Android 8.0 and uses a different debug certificate, so it will not update in place.</div></li>
           <li><b>02</b><div><strong>Bring a real WireGuard profile.</strong> Get a <code>.conf</code> from your own server or from a provider that gives you WireGuard, not from this project. Placeholder hosts such as <code>example.com</code> and documentation addresses are rejected.</div></li>
           <li><b>03</b><div><strong>Import it on the phone.</strong> Use the file picker, scan the profile QR code, or type the keys into the form. Then pick that profile.</div></li>
           <li><b>04</b><div><strong>Approve Android’s VPN prompt and connect.</strong> The app reports connected only after a WireGuard peer handshake. If none arrives within 25 seconds, it stays disconnected and tells you to check the endpoint, keys, UDP port, and server. Tap the power control to cancel the attempt.</div></li>
@@ -154,6 +157,30 @@
             <li><label><input type="checkbox" data-check="backup" /> <span>I have a safe backup of that profile before I reinstall or change signing keys.</span></label></li>
           </ul>
         </fieldset>
+      </div>
+    </section>
+
+    <section class="section" id="providers" aria-labelledby="providers-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="providers-title">Get a working VPN profile</h2>
+          <p>Use your own provider account to create a private WireGuard configuration. PhoneKey23 is free; provider terms or subscription charges may apply.</p>
+        </div>
+        <ul class="features">
+          <li class="feature">
+            <h3>OctoHide VPN</h3>
+            <p>With an active VIP subscription, sign in to OctoHide, open Settings → Export WireGuard configuration, choose an available region, then download the configuration or show its QR code.</p>
+            <p><a href="https://octohide.com/support/android-tutorials/how-to-export-and-use-wireguard-configuration-file">Official export guide</a> · <a href="https://play.google.com/store/apps/details?id=octohide.vpn">OctoHide Android app</a></p>
+          </li>
+          <li class="feature">
+            <h3>Proton VPN</h3>
+            <p>With a free or paid account, open Downloads in the Proton VPN account portal, generate a WireGuard configuration for Android and choose a server included in your plan.</p>
+            <p><a href="https://protonvpn.com/support/wireguard-configurations">Official configuration guide</a> · <a href="https://account.protonvpn.com/">Account portal</a></p>
+          </li>
+        </ul>
+        <p>In PhoneKey, select Profiles → Add profile, import the downloaded .conf or scan its QR code, and select that profile. Start the native VPN and wait for a real peer handshake. Start with a nearby region offered by your account; server availability and speed depend on the provider and network. Never share your private configuration or use a stranger’s key.</p>
+        <p>For persistent protection, enable Android Always-on VPN and “Block connections without VPN”. This may temporarily block internet access during an outage; no VPN can guarantee uninterrupted connectivity.</p>
+        <p><a href="activate/">Open PhoneKey on Android</a></p>
       </div>
     </section>
 
@@ -191,8 +218,8 @@
           </li>
           <li class="feature">
             <span class="index">06</span>
-            <h3>A kill switch with a stated limit</h3>
-            <p>If the session drops, the app retries a few times. While its process is alive it can also hold an interface that forwards nothing. That block ends if the process dies. For a block that survives reboot or force-stop, set PhoneKey as Android Always-on VPN and turn on “Block connections without VPN”.</p>
+            <h3>Automatic recovery and kill switch</h3>
+            <p>Automatic reconnect is on by default and retries the same profile up to three times after a tunnel drops. When the kill switch is enabled, while its process is alive it can also hold an interface that forwards nothing. That block ends if the process dies. For a block that survives reboot or force-stop, set PhoneKey as Android Always-on VPN and turn on “Block connections without VPN”.</p>
           </li>
         </ul>
       </div>
@@ -267,8 +294,8 @@
         </div>
         <ul class="limits">
           <li class="limit">
-            <h3>No server, account, or subscription</h3>
-            <p>There is no hosted endpoint, no login, and no plan to buy. If you do not have a WireGuard server, the app cannot invent one.</p>
+            <h3>No PhoneKey server, account, or subscription</h3>
+            <p>PhoneKey itself has no hosted endpoint, login, or subscription. Third-party providers may require one. If you do not have a WireGuard server, the app cannot invent one.</p>
           </li>
           <li class="limit">
             <h3>No ads and no analytics</h3>
@@ -302,7 +329,7 @@
           </details>
           <details>
             <summary>Which Android versions are supported?</summary>
-            <p>Source version 1.2.1 and the existing 1.2.0 build target Android 7.0 (API 24) through Android 17 (API 37). The WireGuard library cannot install on anything older than Android 7.0. The test APK on release 1.2.0 is that build. It is debug-signed. The older v1.0.2 file needs Android 8.0. The package id is <code>com.phonekey.vpn</code>. The installed app opens from <code>phonekey://activate</code> only. This site is not a verified Android App Link.</p>
+            <p>Source version 1.2.2 and the existing 1.2.0 build target Android 7.0 (API 24) through Android 17 (API 37). The WireGuard library cannot install on anything older than Android 7.0. The test APK on release 1.2.0 is that build. It is debug-signed. The older v1.0.2 file needs Android 8.0. The package id is <code>com.phonekey.vpn</code>. The installed app opens from <code>phonekey://activate</code> only. This site is not a verified Android App Link.</p>
           </details>
         </div>
       </div>

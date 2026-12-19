@@ -57,7 +57,7 @@ fun HomeScreen(
             delay(1_000)
         }
     }
-    val busy = session.status == TunnelStatus.CONNECTING
+    val busy = session.status == TunnelStatus.CONNECTING || session.reconnecting
     val on = session.status == TunnelStatus.CONNECTED || busy || session.killSwitchHold
     Column(
         modifier = Modifier
@@ -85,7 +85,11 @@ fun HomeScreen(
             when (session.status) {
                 TunnelStatus.CONNECTED -> "Connected"
                 TunnelStatus.CONNECTING -> "Connecting"
-                TunnelStatus.ERROR -> if (session.killSwitchHold) "Traffic blocked" else "Not connected"
+                TunnelStatus.ERROR -> when {
+                    session.killSwitchHold -> "Traffic blocked"
+                    session.reconnecting -> "Reconnecting"
+                    else -> "Not connected"
+                }
                 TunnelStatus.DISCONNECTED -> "Off"
             },
             style = MaterialTheme.typography.titleMedium,

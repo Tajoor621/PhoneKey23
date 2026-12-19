@@ -124,14 +124,14 @@ class TunnelMachine {
         val profileId: String,
     )
 
-    fun onTunnelDown(profileId: String, killSwitch: Boolean, blackholeHeld: Boolean): Down? {
+    fun onTunnelDown(profileId: String, killSwitch: Boolean, blackholeHeld: Boolean, autoReconnect: Boolean = killSwitch): Down? {
         if (ignoreDown) return null
         if (session.profileId != profileId) return null
         if (session.status != TunnelStatus.CONNECTED) return null
         ignoreDown = true
         val name = session.profileName
         val protocol = session.protocol
-        if (killSwitch && reconnects < TunnelLimits.MAX_RECONNECTS) {
+        if ((killSwitch || autoReconnect) && reconnects < TunnelLimits.MAX_RECONNECTS) {
             reconnects += 1
             session = Session(
                 status = TunnelStatus.ERROR,
@@ -139,7 +139,10 @@ class TunnelMachine {
                 profileName = name,
                 protocol = protocol,
                 killSwitchHold = blackholeHeld,
-                message = if (blackholeHeld) {
+                reconnecting = true,
+                message = if (!killSwitch) {
+                    "Tunnel dropped. Reconnecting; traffic is not blocked by PhoneKey."
+                } else if (blackholeHeld) {
                     "Tunnel dropped. Traffic is blocked while PhoneKey reconnects. " +
                         "This block ends if the app is killed. Always-on VPN is the durable switch."
                 } else {
@@ -156,6 +159,7 @@ class TunnelMachine {
                 profileName = name,
                 protocol = protocol,
                 killSwitchHold = true,
+                reconnecting = false,
                 message = "Tunnel dropped. PhoneKey is blocking other traffic until you disconnect. " +
                     "This lasts only while the app process is alive. For a block that survives that, " +
                     "set Always-on VPN and “Block connections without VPN”.",
@@ -180,15 +184,17 @@ class TunnelMachine {
      * A scheduled reconnect failed. Counts toward [TunnelLimits.MAX_RECONNECTS].
      * Does nothing for a user-started connect (reconnects == 0).
      */
-    fun onReconnectAttemptFailed(killSwitch: Boolean, blackholeHeld: Boolean): Down? {
+    fun onReconnectAttemptFailed(killSwitch: Boolean, blackholeHeld: Boolean, autoReconnect: Boolean = killSwitch): Down? {
         if (reconnects <= 0) return null
         val profileId = session.profileId ?: return null
-        if (killSwitch && reconnects < TunnelLimits.MAX_RECONNECTS) {
+        if ((killSwitch || autoReconnect) && reconnects < TunnelLimits.MAX_RECONNECTS) {
             reconnects += 1
             session = session.copy(
                 status = TunnelStatus.ERROR,
                 killSwitchHold = blackholeHeld,
-                message = "Tunnel dropped. Trying to bring it back.",
+                reconnecting = true,
+                message = if (killSwitch) "Tunnel dropped. Trying to bring it back."
+                else "Tunnel dropped. Reconnecting; traffic is not blocked by PhoneKey.",
             )
             return Down(true, TunnelLimits.reconnectDelayMs(reconnects), generation, profileId)
         }
@@ -196,6 +202,7 @@ class TunnelMachine {
             session = session.copy(
                 status = TunnelStatus.ERROR,
                 killSwitchHold = true,
+                reconnecting = false,
                 message = "Tunnel dropped. PhoneKey is blocking other traffic until you disconnect. " +
                     "This lasts only while the app process is alive. For a block that survives that, " +
                     "set Always-on VPN and “Block connections without VPN”.",
@@ -205,10 +212,11 @@ class TunnelMachine {
         session = session.copy(
             status = TunnelStatus.ERROR,
             killSwitchHold = false,
+            reconnecting = false,
             message = if (killSwitch) {
                 "Tunnel dropped and reconnect gave up. PhoneKey is not blocking traffic. Use system VPN lockdown."
             } else {
-                "Tunnel dropped."
+                "Tunnel dropped and reconnect gave up. Check your network or server and connect again."
             },
         )
         return Down(false, 0, generation, profileId)
@@ -226,6 +234,7 @@ class TunnelMachine {
         }
         session = session.copy(
             killSwitchHold = true,
+            reconnecting = false,
             message = "Tunnel dropped. PhoneKey is blocking other traffic until you disconnect. " +
                 "This lasts only while the app process is alive. For a block that survives that, " +
                 "set Always-on VPN and “Block connections without VPN”.",

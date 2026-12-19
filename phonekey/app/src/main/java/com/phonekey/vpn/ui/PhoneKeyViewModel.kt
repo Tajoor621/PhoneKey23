@@ -60,7 +60,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() = container.vpnRepository.disconnect()
 
     private fun tunnelActive(): Boolean = session.value.let {
-        it.status == TunnelStatus.CONNECTED || it.status == TunnelStatus.CONNECTING || it.killSwitchHold
+        it.status == TunnelStatus.CONNECTED || it.status == TunnelStatus.CONNECTING || it.killSwitchHold || it.reconnecting
     }
 
     private fun canChangeActive(id: String? = null): Boolean {

@@ -34,6 +34,7 @@ class SettingsRepository(context: Context) : SettingsSource {
         boot = this[Keys.BOOT],
         launch = this[Keys.LAUNCH],
         kill = this[Keys.KILL],
+        autoReconnect = this[Keys.RECONNECT],
         split = this[Keys.SPLIT],
         includeOnly = this[Keys.INCLUDE],
         packages = this[Keys.PACKAGES],
@@ -44,6 +45,7 @@ class SettingsRepository(context: Context) : SettingsSource {
         this[Keys.BOOT] = settings.autoConnectOnBoot
         this[Keys.LAUNCH] = settings.autoConnectOnLaunch
         this[Keys.KILL] = settings.killSwitch
+        this[Keys.RECONNECT] = settings.autoReconnect
         this[Keys.SPLIT] = settings.splitTunnelEnabled
         this[Keys.INCLUDE] = settings.splitIncludeOnly
         this[Keys.PACKAGES] = SettingsCodec.packageSet(settings)
@@ -55,6 +57,7 @@ class SettingsRepository(context: Context) : SettingsSource {
         val BOOT = booleanPreferencesKey("auto_connect_boot")
         val LAUNCH = booleanPreferencesKey("auto_connect_launch")
         val KILL = booleanPreferencesKey("kill_switch")
+        val RECONNECT = booleanPreferencesKey(SettingsCodec.RECONNECT)
         val SPLIT = booleanPreferencesKey("split_enabled")
         val INCLUDE = booleanPreferencesKey("split_include_only")
         val PACKAGES = stringSetPreferencesKey("split_packages")

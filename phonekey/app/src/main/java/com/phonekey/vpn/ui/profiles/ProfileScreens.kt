@@ -37,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.phonekey.vpn.R
@@ -55,21 +57,31 @@ fun ProfilesScreen(
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
     onQr: (VpnProfile) -> Unit,
+    onAdd: () -> Unit,
+    onProviders: () -> Unit,
 ) {
     if (profiles.isEmpty()) {
         Column(
             Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text("No profiles yet", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Add your own WireGuard config from a file, a QR code, or the form. Xray and SSTP are not implemented.",
+                "To connect, get a private WireGuard profile from a VPN provider or your own server.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onProviders, modifier = Modifier.fillMaxWidth()) {
+                Text("Get a VPN profile")
+            }
+            OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+                Text("Import your own")
+            }
         }
         return
     }
@@ -138,11 +150,61 @@ private fun ProfileRow(
 }
 
 @Composable
+fun ProviderConfigScreen(
+    vm: PhoneKeyViewModel,
+    onBack: () -> Unit,
+    onFile: () -> Unit,
+    onQr: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    fun open(url: String) {
+        try {
+            uriHandler.openUri(url)
+        } catch (_: Exception) {
+            vm.note("Could not open the provider website. Check that a browser is installed.")
+        }
+    }
+    LaunchedEffect(Unit) { vm.saved.collect { onBack() } }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_back), contentDescription = "Back")
+            }
+            Text("Get a VPN profile", style = MaterialTheme.typography.titleLarge)
+        }
+        Text("Create your own private configuration. PhoneKey is free; the provider may require an account or subscription.")
+        Text("OctoHide VPN", style = MaterialTheme.typography.titleMedium)
+        Text("VIP subscription required for export. In OctoHide Settings, choose Export WireGuard configuration, select an available region, then download the file or display the QR code.")
+        OutlinedButton(
+            onClick = { open("https://octohide.com/support/android-tutorials/how-to-export-and-use-wireguard-configuration-file") },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("OctoHide export guide") }
+        TextButton(onClick = { open("https://play.google.com/store/apps/details?id=octohide.vpn") }) {
+            Text("Open OctoHide on Google Play")
+        }
+        Text("Proton VPN", style = MaterialTheme.typography.titleMedium)
+        Text("Free and paid accounts can generate WireGuard configs. Sign in, go to Downloads, choose Android and a server available on your plan.")
+        OutlinedButton(
+            onClick = { open("https://protonvpn.com/support/wireguard-configurations") },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Proton configuration guide") }
+        TextButton(onClick = { open("https://account.protonvpn.com/") }) { Text("Open Proton account") }
+        Text("Choose a nearby available region for a first attempt. Never share your private key. Provider availability and network outages can affect any tunnel.")
+        Button(onClick = onFile, modifier = Modifier.fillMaxWidth()) { Text("Import downloaded .conf") }
+        OutlinedButton(onClick = onQr, modifier = Modifier.fillMaxWidth()) { Text("Scan provider QR code") }
+    }
+}
+
+@Composable
 fun AddConfigScreen(
     vm: PhoneKeyViewModel,
     onBack: () -> Unit,
     onFile: () -> Unit,
     onQr: () -> Unit,
+    onProviders: () -> Unit,
 ) {
     var mode by remember { mutableStateOf(AddMode.Choose) }
     var name by remember { mutableStateOf("") }
@@ -168,12 +230,13 @@ fun AddConfigScreen(
         Spacer(Modifier.height(12.dp))
         when (mode) {
             AddMode.Choose -> {
+                Choice("Get a VPN profile") { onProviders() }
                 Choice("Import a file") { onFile() }
                 Choice("Scan a QR code") { onQr() }
                 Choice("WireGuard form") { mode = AddMode.Manual }
                 Choice("Paste config") { mode = AddMode.Paste }
                 Text(
-                    "PhoneKey does not ship a server. Paste a WireGuard config from your own endpoint. Documentation addresses such as 203.0.113.1 are refused. Xray and SSTP are not implemented.",
+                    "PhoneKey connects to WireGuard servers using your own provider-issued or self-hosted profile. Xray and SSTP are not implemented.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),

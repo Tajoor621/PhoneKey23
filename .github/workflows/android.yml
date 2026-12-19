@@ -48,10 +48,12 @@ jobs:
         run: npm run build:dev
 
   compose-tests:
+    needs: [debug-apk]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         api: ["24", "26", "31", "34", "36", "37.0"]
     steps:
@@ -60,7 +62,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: phonekey-android-${{ runner.os }}-${{ hashFiles('phonekey/**/*.gradle.kts', 'phonekey/gradle.properties', 'phonekey/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Install Android SDK
         run: |
           set -euo pipefail
@@ -97,7 +104,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: phonekey-android-${{ runner.os }}-${{ hashFiles('phonekey/**/*.gradle.kts', 'phonekey/gradle.properties', 'phonekey/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Install Android SDK
         run: |
           set -euo pipefail
@@ -113,7 +125,7 @@ jobs:
         working-directory: phonekey
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
       - name: 16 KB alignment of the debug APK
         working-directory: phonekey
         run: |

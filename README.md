@@ -4,12 +4,12 @@
 
 PhoneKey23 is a native Android WireGuard VPN client. It is free software: no ads, no subscription, no account, and no tracking. You bring your own WireGuard server. The app does not include one.
 
-**This website does not connect a VPN.** The page at [tajoor621.github.io/PhoneKey23](https://tajoor621.github.io/PhoneKey23/) is a project and download page. It cannot create an Android `VpnService`, change your public IP, or protect device traffic. A tunnel starts only in the installed Android app, after you approve Android’s VPN permission and import a valid WireGuard profile.
+**This website does not connect a VPN.** The page at [tajoor621.github.io/PhoneKey23](https://tajoor621.github.io/PhoneKey23/) is an installable, offline-capable setup and download guide. It cannot create an Android `VpnService`, change your public IP, or protect device traffic. A tunnel starts only in the installed Android app, after you approve Android’s VPN permission and import a valid WireGuard profile.
 
 - Android package: `com.phonekey.vpn`
 - In-app name: PhoneKey
 - Android minimum: API 24 (Android 7.0), target API 37 (Android 17)
-- Current source version: 1.2.1
+- Current source version: 1.2.2
 - Build: Kotlin, Jetpack Compose, JDK 17
 - Project page: [PhoneKey23](https://tajoor621.github.io/PhoneKey23/)
 - APK and source archive: [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases)
@@ -33,6 +33,7 @@ Documentation hosts (`example.com`, `.invalid`, `.test`) and IPv4/IPv6 documenta
 - Notification actions, a Quick Settings tile, and optional auto-connect on launch or after boot (boot connect only if VPN permission was already granted).
 - Split tunneling by Android package: selected apps bypass the tunnel, or only selected apps use it. Include-only mode requires at least one installed and visible app. Settings apply on the next connect.
 - Profile text sealed with AES-GCM. The key is held in Android Keystore and is not stored in the profile file. Backup and device transfer are disabled.
+- Automatic reconnect is enabled by default: retry the same profile up to three times after an established connection drops. Disable it in Settings if desired.
 - An in-app kill switch that retries a dropped session and can hold a non-forwarding interface only while the app process is alive.
 
 The in-app kill switch is best-effort: traffic may escape during tunnel replacement. It is not reboot-safe or force-stop-safe. For a persistent block, set PhoneKey as Android **Always-on VPN** and enable **Block connections without VPN** in system VPN settings.
@@ -41,9 +42,21 @@ Camera permission is requested only when the QR scanner is opened.
 
 Technical layout, permissions, and the kill-switch limit are also written in [phonekey/README.md](phonekey/README.md).
 
+## Get a real VPN profile
+
+Use Profiles → Get a VPN profile in the Android app, or follow the [provider setup guide](https://tajoor621.github.io/PhoneKey23/#providers).
+
+- **OctoHide VPN:** [official WireGuard export instructions](https://octohide.com/support/android-tutorials/how-to-export-and-use-wireguard-configuration-file). An active VIP subscription is required. Export a private profile for a region available to your account.
+- **Proton VPN:** [official configuration generator instructions](https://protonvpn.com/support/wireguard-configurations). Free and paid accounts can generate private WireGuard configurations for available servers.
+- A self-hosted WireGuard server remains supported. No shared private keys, invented server addresses or unauthorised provider accounts are bundled.
+
+Import the exported file or QR code on your phone, select the profile, approve Android's VPN permission, and wait for the actual peer handshake. A nearby available region is a reasonable first choice, not a guaranteed fastest server. PhoneKey has no provider account or provisioning server; connection availability depends on the provider and network. Always-on VPN plus lockdown protects traffic during outages but may temporarily block internet access.
+
+The Pages web app manifest, PNG icons and service worker make the setup guide installable/offline after its first successful load. They do not turn an installed web app or PWABuilder wrapper into a device VPN. The native APK is required.
+
 ## Download and install
 
-1. Open [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases). Choose the newest successful 1.2.1 (or newer) QA prerelease named `debug-v…`, or use the existing [release 1.2.0](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0).
+1. Open [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases). Choose the newest successful 1.2.2 (or newer) QA prerelease named `debug-v…`, or use the existing [release 1.2.0](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.2.0).
 2. Download `app-debug.apk`. It is a debug-signed test build, `minSdk` 24, for Android 7.0 through Android 17. The [Android CI runs](https://github.com/Tajoor621/PhoneKey23/actions/workflows/android.yml) also provide the debug artifact; pick a passing run. It is not the signed production file. A signed `PhoneKey23-release.apk` is published only when the release signing secrets are present.
 3. An APK with a different signing certificate will not install over the [v1.0.2](https://github.com/Tajoor621/PhoneKey23/releases/tag/v1.0.2) debug build when the certificates differ. Export profiles before uninstalling. Keystore-encrypted data can become unrecoverable.
 4. Open PhoneKey, import a valid WireGuard `.conf` or scan its QR code, approve the VPN permission, and connect. “Connected” means a peer handshake was confirmed. If none arrives within 25 seconds, the app stays disconnected.

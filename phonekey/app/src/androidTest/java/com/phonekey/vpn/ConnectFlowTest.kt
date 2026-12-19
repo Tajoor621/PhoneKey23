@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.phonekey.vpn.domain.model.Session
 import com.phonekey.vpn.domain.model.TunnelStatus
 import com.phonekey.vpn.ui.home.HomeScreen
+import com.phonekey.vpn.ui.profiles.ProfilesScreen
 import com.phonekey.vpn.ui.theme.PhoneKeyTheme
 import org.junit.Rule
 import org.junit.Test
@@ -58,4 +59,25 @@ class ConnectFlowTest {
         compose.runOnIdle { assertTrue(cancelled) }
     }
 
+    @Test
+    fun emptyProfilesOffersProviderSetupAndImport() {
+        var providerOpened = false
+        var importOpened = false
+        compose.setContent {
+            PhoneKeyTheme {
+                ProfilesScreen(
+                    profiles = emptyList(), selectedId = null,
+                    onSelect = {}, onEdit = {}, onDelete = {}, onQr = {},
+                    onAdd = { importOpened = true },
+                    onProviders = { providerOpened = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Get a VPN profile").performClick()
+        compose.onNodeWithText("Import your own").performClick()
+        compose.runOnIdle {
+            assertTrue(providerOpened)
+            assertTrue(importOpened)
+        }
+    }
 }

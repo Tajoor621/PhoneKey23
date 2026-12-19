@@ -47,6 +47,7 @@ import com.phonekey.vpn.ui.profiles.AddConfigScreen
 import com.phonekey.vpn.ui.profiles.DeleteDialog
 import com.phonekey.vpn.ui.profiles.EditConfigScreen
 import com.phonekey.vpn.ui.profiles.ProfilesScreen
+import com.phonekey.vpn.ui.profiles.ProviderConfigScreen
 import com.phonekey.vpn.ui.profiles.QrDialog
 import com.phonekey.vpn.data.store.InstalledApps
 import com.phonekey.vpn.ui.settings.SettingsScreen
@@ -225,7 +226,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                             else -> null
                         },
                         onToggle = {
-                            if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.killSwitchHold) {
+                            if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.killSwitchHold || session.reconnecting) {
                                 vm.disconnect()
                             } else if (selected == null) {
                                 nav.navigate("profiles")
@@ -244,6 +245,8 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                         onEdit = { nav.navigate("edit/$it") },
                         onDelete = { id -> deleteProfile = profiles.firstOrNull { it.id == id } },
                         onQr = { qrProfile = it },
+                        onAdd = { nav.navigate("add") },
+                        onProviders = { nav.navigate("providers") },
                     )
                 }
                 composable("settings") {
@@ -262,6 +265,17 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                         onFile = {
                             openFile.launch(arrayOf("*/*", "text/plain", "application/json"))
                         },
+                        onQr = { startScan() },
+                        onProviders = {
+                            nav.navigate("providers") { popUpTo("add") { inclusive = true } }
+                        },
+                    )
+                }
+                composable("providers") {
+                    ProviderConfigScreen(
+                        vm = vm,
+                        onBack = { nav.popBackStack() },
+                        onFile = { openFile.launch(arrayOf("*/*")) },
                         onQr = { startScan() },
                     )
                 }

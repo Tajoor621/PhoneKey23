@@ -849,3 +849,5 @@ pre code {
     break-inside: avoid;
   }
 }
+
+[data-install-guide][hidden] { display: none; }

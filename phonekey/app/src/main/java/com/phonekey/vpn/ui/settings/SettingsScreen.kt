@@ -74,6 +74,12 @@ fun SettingsScreen(
             onChecked = { value -> onChange { it.copy(autoConnectOnLaunch = value) } },
         )
         Toggle(
+            title = "Automatic reconnect",
+            body = "Retry the same profile up to three times after a tunnel drops, even when the in-app kill switch is off.",
+            checked = settings.autoReconnect,
+            onChecked = { value -> onChange { it.copy(autoReconnect = value) } },
+        )
+        Toggle(
             title = "Kill switch",
             body = "If the tunnel drops, PhoneKey reconnects a few times. While the app process is alive it can also hold a tunnel that forwards nothing. That block ends if the process dies.",
             checked = settings.killSwitch,

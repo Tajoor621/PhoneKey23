@@ -7,6 +7,7 @@ object SettingsCodec {
     const val BOOT = "auto_connect_boot"
     const val LAUNCH = "auto_connect_launch"
     const val KILL = "kill_switch"
+    const val RECONNECT = "auto_reconnect"
     const val SPLIT = "split_enabled"
     const val INCLUDE = "split_include_only"
     const val PACKAGES = "split_packages"
@@ -20,7 +21,9 @@ object SettingsCodec {
         includeOnly: Boolean?,
         packages: Set<String>?,
         selected: String?,
+        autoReconnect: Boolean? = null,
     ): AppSettings = AppSettings(
+        autoReconnect = autoReconnect ?: true,
         autoConnectOnBoot = boot ?: false,
         autoConnectOnLaunch = launch ?: false,
         killSwitch = kill ?: false,

@@ -211,12 +211,12 @@ class PhoneKeyVpnService : GoBackend.VpnService() {
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(
-                blocking || session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING,
+                blocking || session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || session.reconnecting,
             )
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || blocking) {
+        if (session.status == TunnelStatus.CONNECTED || session.status == TunnelStatus.CONNECTING || blocking || session.reconnecting) {
             builder.addAction(0, getString(R.string.action_disconnect), disconnect)
         } else {
             builder.addAction(0, getString(R.string.action_connect), connect)

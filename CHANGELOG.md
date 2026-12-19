@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2
+
+- Add an installable GitHub Pages setup guide with scoped web manifest, raster app icons, and static-only offline caching.
+- Add direct Android profile setup and import for user-issued OctoHide VIP and Proton VPN WireGuard configurations.
+- Add default-on automatic recovery independent of the kill switch, three bounded retries, and cancelable recovery UI in Home, notification, and Quick Settings.
+- Warm Android test dependencies before the emulator matrix and limit concurrent downloads to reduce Maven rate-limit failures.
+
 ## 1.2.1
 
 - Cancel pending handshakes and serialize service / backend operations, including reconnect and revocation.

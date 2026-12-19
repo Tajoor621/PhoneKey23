@@ -157,6 +157,44 @@ class VpnRepositoryTest {
     }
 
     @Test
+    fun automaticReconnectWorksWithoutKillSwitch() = runBlocking {
+        val engine = FakeEngine(handshake = true)
+        val waiting = CompletableDeferred<Unit>()
+        val repo = harness(engine, autoReconnect = true, sleeper = { waiting.await() })
+        repo.connectSelectedAndAwait()
+        repo.onTunnelDown(engine.profileId)
+        withTimeout(2_000) {
+            while (!repo.session.value.reconnecting) delay(10)
+        }
+        assertEquals(TunnelStatus.ERROR, repo.session.value.status)
+        assertEquals(false, repo.session.value.killSwitchHold)
+        waiting.complete(Unit)
+        withTimeout(2_000) {
+            while (repo.session.value.status != TunnelStatus.CONNECTED) delay(10)
+        }
+        assertEquals(2, engine.connectCount)
+        assertEquals(false, repo.session.value.reconnecting)
+    }
+
+    @Test
+    fun disconnectCancelsAutomaticReconnectWithoutKillSwitch() = runBlocking {
+        val engine = FakeEngine(handshake = true)
+        val waiting = CompletableDeferred<Unit>()
+        val repo = harness(engine, autoReconnect = true, sleeper = { waiting.await() })
+        repo.connectSelectedAndAwait()
+        repo.onTunnelDown(engine.profileId)
+        withTimeout(2_000) {
+            while (!repo.session.value.reconnecting) delay(10)
+        }
+        repo.toggle()
+        waiting.complete(Unit)
+        withTimeout(2_000) {
+            while (repo.session.value.status != TunnelStatus.DISCONNECTED) delay(10)
+        }
+        assertEquals(1, engine.connectCount)
+    }
+
+    @Test
     fun killSwitchGivesUpAfterThreeFailedReconnects() = runBlocking {
         val engine = FakeEngine(handshake = true)
         val repo = harness(engine, killSwitch = true, sleeper = { })
@@ -214,6 +252,7 @@ class VpnRepositoryTest {
     private fun harness(
         engine: FakeEngine,
         killSwitch: Boolean = false,
+        autoReconnect: Boolean = false,
         sleeper: suspend (Long) -> Unit = { },
         probe: EndpointProber = EndpointProber { null },
         includeOnlyEmpty: Boolean = false,
@@ -231,6 +270,7 @@ class VpnRepositoryTest {
             settings = object : SettingsSource {
                 override suspend fun snapshot() = AppSettings(
                     killSwitch = killSwitch,
+                    autoReconnect = autoReconnect,
                     selectedProfileId = profile.id,
                     splitTunnelEnabled = includeOnlyEmpty,
                     splitIncludeOnly = includeOnlyEmpty,

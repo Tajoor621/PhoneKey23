@@ -42,6 +42,7 @@ data class AppSettings(
     val splitIncludeOnly: Boolean = false,
     val splitTunnelPackages: List<String> = emptyList(),
     val selectedProfileId: String? = null,
+    val autoReconnect: Boolean = true,
 )
 
 data class Session(
@@ -57,4 +58,6 @@ data class Session(
     val message: String? = null,
     /** True only while this process is holding a non-forwarding tunnel after a drop. */
     val killSwitchHold: Boolean = false,
+    /** A bounded recovery attempt is scheduled; this is not a connected state. */
+    val reconnecting: Boolean = false,
 )

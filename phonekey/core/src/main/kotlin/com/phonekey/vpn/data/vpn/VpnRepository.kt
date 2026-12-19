@@ -75,7 +75,7 @@ class VpnRepository(
     fun toggle() {
         val current = session.value
         if (current.status == TunnelStatus.CONNECTED ||
-            current.status == TunnelStatus.CONNECTING || current.killSwitchHold
+            current.status == TunnelStatus.CONNECTING || current.killSwitchHold || current.reconnecting
         ) disconnect() else connectSelected()
     }
 
@@ -100,17 +100,25 @@ class VpnRepository(
     ) {
         // Do not queue a second Connect behind an in-flight user connect.
         if (expectedGeneration == null && (session.value.status == TunnelStatus.CONNECTED ||
-                session.value.status == TunnelStatus.CONNECTING)) return
+                session.value.status == TunnelStatus.CONNECTING || session.value.reconnecting)) return
         gate.lock()
         var retry: TunnelMachine.Down? = null
         try {
             if (stopped(stopToken)) return
             if (expectedGeneration != null && !machine.isCurrent(expectedGeneration)) return
             if (machine.session.status == TunnelStatus.CONNECTED ||
-                machine.session.status == TunnelStatus.CONNECTING
+                machine.session.status == TunnelStatus.CONNECTING ||
+                (expectedGeneration == null && machine.session.reconnecting)
             ) return
 
             val prefs = settings.snapshot()
+            if (expectedGeneration != null && !prefs.autoReconnect && !prefs.killSwitch) {
+                runtime.releaseBlackhole()
+                runtime.stopService()
+                machine.disconnect()
+                publish()
+                return
+            }
             val id = profileId ?: prefs.selectedProfileId
             val profile = id?.let { profiles.find(it) }
             val blocked = when {
@@ -124,10 +132,12 @@ class VpnRepository(
             if (blocked != null || profile == null) {
                 if (machine.session.killSwitchHold) {
                     // Keep the existing block visible until an explicit Disconnect.
+                    machine.noteBlackhole(held = true, terminal = true)
+                    publish()
                     return
                 }
                 machine.failBeforeStart(blocked ?: "Choose a profile first.", profile)
-                if (serviceAlreadyUp) runtime.stopService()
+                if (serviceAlreadyUp || expectedGeneration != null) runtime.stopService()
                 publish()
                 return
             }
@@ -175,15 +185,15 @@ class VpnRepository(
                 throw cancel
             } catch (error: Exception) {
                 if (stopped(stopToken)) return
-                val recovery = expectedGeneration != null && prefs.killSwitch
-                retry = if (recovery) machine.onReconnectAttemptFailed(true, false) else null
+                val recovery = expectedGeneration != null && (prefs.killSwitch || prefs.autoReconnect)
+                retry = if (recovery) machine.onReconnectAttemptFailed(prefs.killSwitch, false, prefs.autoReconnect) else null
                 if (retry == null) machine.fail(error.message ?: "Could not connect.")
-                cleanUp(engine, restart = recovery)
-                if (recovery && retry != null && !stopped(stopToken)) {
+                cleanUp(engine, restart = retry?.reconnect == true || (recovery && prefs.killSwitch))
+                if (recovery && prefs.killSwitch && retry != null && !stopped(stopToken)) {
                     val held = runtime.startServiceAndAwait() && runtime.holdBlackhole()
                     machine.noteBlackhole(held, terminal = retry?.reconnect != true)
                     if (!held && retry?.reconnect != true) runtime.stopService()
-                } else {
+                } else if (retry?.reconnect != true || stopped(stopToken)) {
                     runtime.stopService()
                 }
                 publish()
@@ -241,15 +251,15 @@ class VpnRepository(
         val decision = gate.withLock {
             if (stopped(token) || !machine.isCurrent(generation)) return@withLock null
             val prefs = settings.snapshot()
-            val down = machine.onTunnelDown(profileId, prefs.killSwitch, false) ?: return@withLock null
+            val down = machine.onTunnelDown(profileId, prefs.killSwitch, false, prefs.autoReconnect) ?: return@withLock null
             stopPolling()
             publish()
-            cleanUp(activeEngine, restart = prefs.killSwitch)
+            cleanUp(activeEngine, restart = prefs.killSwitch || down.reconnect)
             if (prefs.killSwitch && !stopped(token)) {
                 val held = runtime.startServiceAndAwait() && runtime.holdBlackhole()
                 machine.noteBlackhole(held, terminal = !down.reconnect)
                 if (!held && !down.reconnect) runtime.stopService()
-            } else {
+            } else if (!down.reconnect || stopped(token)) {
                 runtime.stopService()
             }
             publish()

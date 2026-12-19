@@ -1,6 +1,6 @@
 # PhoneKey23 for Android
 
-Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Source version 1.2.1. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
+Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Source version 1.2.2. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
 
 Project page, which does not itself connect a VPN: [https://tajoor621.github.io/PhoneKey23/](https://tajoor621.github.io/PhoneKey23/). The line on the repository is **Chaabi jo aapko Jorhy Apno sy** — the key that joins you with your own.
 
@@ -26,7 +26,9 @@ A profile can be imported without a server being reachable, but that does not me
 
 ## Kill switch
 
-The in-app setting retries a dropped WireGuard session and can hold a no-forwarding VPN interface while the app process remains alive. This is best-effort and can have gaps during tunnel replacement. It is not a reboot-safe or force-stop-safe kill switch. For a persistent system-level block, set PhoneKey23 as **Always-on VPN** and enable **Block connections without VPN** in Android system VPN settings.
+Automatic reconnect is enabled by default and retries the same profile at most three times (1, 2 and 4 second delays before attempts), independently of the kill switch. Disable it in Settings; the kill switch still requests recovery when enabled.
+
+The in-app kill-switch setting retries a dropped WireGuard session and can hold a no-forwarding VPN interface while the app process remains alive. This is best-effort and can have gaps during tunnel replacement. It is not a reboot-safe or force-stop-safe kill switch. For a persistent system-level block, set PhoneKey23 as **Always-on VPN** and enable **Block connections without VPN** in Android system VPN settings.
 
 ## Key storage
 
@@ -99,3 +101,7 @@ app/src/main/java/com/phonekey/vpn/
   service/                     VPN service, tile, boot receiver, notification actions
   ui/                          Compose screens
 ```
+
+## Provider profiles
+
+Profiles → Get a VPN profile links to the official OctoHide (VIP export) and Proton VPN (free or paid account) instructions and provides direct file and QR import. Only provider-issued private configurations or your own server are used. The native client cannot provision a provider account.
