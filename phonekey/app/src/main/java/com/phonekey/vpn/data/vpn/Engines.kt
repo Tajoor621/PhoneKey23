@@ -77,6 +77,9 @@ class WireGuardEngine(
     }
 
     override suspend fun connect(profile: VpnProfile, options: EngineOptions) {
+        require(!options.includeOnly || options.packages.any { it.isNotBlank() }) {
+            "Include-only split tunneling requires at least one application."
+        }
         withContext(Dispatchers.IO) {
             // A leftover tunnel must be turned off on the same Tunnel instance GoBackend
             // stored. setState(DOWN) calls stopSelf(), which clears the static service
@@ -106,7 +109,7 @@ class WireGuardEngine(
             val packages = options.packages.distinct()
             // Android's VPN builder ignores missing packages in some backends.
             // Never let an include-only list silently become an unrestricted VPN.
-            if (options.includeOnly && packages.isNotEmpty()) {
+            if (options.includeOnly) {
                 val installed = packages.filter { packageName ->
                     try {
                         @Suppress("DEPRECATION")

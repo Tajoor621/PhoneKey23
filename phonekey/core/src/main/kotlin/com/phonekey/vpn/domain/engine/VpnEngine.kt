@@ -7,7 +7,13 @@ import kotlinx.coroutines.delay
 data class EngineOptions(
     val packages: List<String> = emptyList(),
     val includeOnly: Boolean = false,
-)
+) {
+    init {
+        require(!includeOnly || packages.any { it.isNotBlank() }) {
+            "Include-only split tunneling requires at least one application."
+        }
+    }
+}
 
 data class TrafficSnapshot(
     val rxBytes: Long,

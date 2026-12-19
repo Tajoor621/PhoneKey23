@@ -175,7 +175,7 @@ class VpnRepository(
                 runtime.releaseBlackhole()
                 engine.connect(profile, EngineOptions(
                     packages = if (prefs.splitTunnelEnabled) prefs.splitTunnelPackages else emptyList(),
-                    includeOnly = prefs.splitIncludeOnly,
+                    includeOnly = prefs.splitTunnelEnabled && prefs.splitIncludeOnly,
                 ))
                 if (stopped(stopToken)) return
                 machine.noteHandshakeWait()

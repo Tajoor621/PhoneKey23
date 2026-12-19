@@ -220,6 +220,9 @@ object ConfigTexts {
      */
     fun withApplicationFilter(configText: String, packages: List<String>, includeOnly: Boolean): String {
         val cleaned = packages.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        require(!includeOnly || cleaned.isNotEmpty()) {
+            "Include-only split tunneling requires at least one application."
+        }
         require(cleaned.all { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*")) }) {
             "Split tunneling contains an invalid Android package name."
         }

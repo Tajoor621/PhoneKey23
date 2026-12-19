@@ -6,6 +6,7 @@
 - G1: Strip unsupported wg-quick directives from imports and identify them in import feedback; never execute desktop hooks.
 - G3: Surface native parser section, field and reason, without raw exception text or private keys.
 - G2/G23: Validate literal IP/CIDR fields, DNS, MTU and ListenPort in both parsers using shared regression fixtures.
+- G12: Reject an empty include-only split list at the engine boundary and filter generation; disabled split tunneling never sends include-only options.
 - G15: Default browser imports/forms/edits to check-only, with explicit consent before storing new or changed keys. Previously saved profiles remain accessible.
 - G20: Ignore private configuration and signing files throughout the repository.
 - G21: Check versionCode against the prior production tag and versionName against this changelog.
