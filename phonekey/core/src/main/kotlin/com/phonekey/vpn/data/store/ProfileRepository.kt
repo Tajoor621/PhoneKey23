@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Profile list sealed at rest. Load runs on [scope], not on the caller of the
@@ -29,6 +30,7 @@ class ProfileRepository(
     private val scope: CoroutineScope,
     private val sealer: ProfileSealer,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val syncFile: (FileOutputStream) -> Unit = { it.fd.sync() },
 ) : ProfileSource {
     private val gate = Mutex()
     private val _profiles = MutableStateFlow<List<VpnProfile>>(emptyList())
@@ -131,7 +133,11 @@ class ProfileRepository(
             val text = ProfileDocuments.serialize(list, preserved, sealer)
             val tmp = File(file.parentFile, "profiles.json.tmp")
             try {
-                tmp.writeText(text)
+                FileOutputStream(tmp).use { stream ->
+                    stream.write(text.toByteArray(Charsets.UTF_8))
+                    stream.flush()
+                    syncFile(stream)
+                }
                 // Same filesystem rename replaces the destination atomically.
                 // Never fall back to truncating the only copy of the profiles.
                 check(tmp.renameTo(file)) { "Could not replace encrypted profile file." }

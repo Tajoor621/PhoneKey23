@@ -19,6 +19,31 @@ import kotlin.test.assertTrue
 
 class ProfileRepositoryTest {
     @Test
+    fun syncOccursBeforeRenameAndFailureKeepsPreviousFile() = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("phonekey-sync").toFile()
+        val file = File(dir, "profiles.json").apply { writeText("[]") }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        var synced = false
+        var fail = false
+        var before = "[]"
+        val repo = ProfileRepository(file, scope, FakeSealer(), syncFile = { stream ->
+            assertEquals(before, file.readText(), "the original is not replaced before sync")
+            assertTrue(File(dir, "profiles.json.tmp").length() > 0)
+            if (fail) throw java.io.IOException("simulated fsync failure")
+            stream.fd.sync()
+            synced = true
+        })
+        repo.awaitLoaded()
+        assertTrue(repo.upsert(VpnProfile(name = "Saved", protocol = Protocol.WIREGUARD, rawConfig = SAMPLE)))
+        assertTrue(synced)
+        before = file.readText()
+        fail = true
+        assertFalse(repo.upsert(VpnProfile(name = "Not saved", protocol = Protocol.WIREGUARD, rawConfig = SAMPLE)))
+        assertEquals(before, file.readText())
+        assertFalse(File(dir, "profiles.json.tmp").exists())
+    }
+
+    @Test
     fun prefixAtStartOfPlainConfigIsAlwaysSealedAndRoundTrips() {
         val sealer = FakeSealer()
         val plain = "pk1:\n" + SAMPLE
