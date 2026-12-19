@@ -10,6 +10,7 @@ data class BundleImportReport(
     val imported: Int,
     val skipped: Int,
     val failed: Int,
+    val removedDirectives: List<String> = emptyList(),
 )
 
 object BundleCodec {
@@ -47,6 +48,7 @@ object BundleCodec {
         } ?: return Result.failure(IllegalArgumentException("The export has no profiles."))
         val imported = mutableListOf<VpnProfile>()
         val seen = existingConfigs.map(ConfigTexts::configIdentity).filter { it.isNotEmpty() }.toMutableSet()
+        val removed = linkedSetOf<String>()
         var skipped = 0
         var failed = 0
         array.forEach { element ->
@@ -64,6 +66,7 @@ object BundleCodec {
                     skipped += 1
                 } else {
                     seen += key
+                    removed += ConfigTexts.stripQuickDirectives(raw).removed
                     imported += profile.copy(
                         id = UUID.randomUUID().toString(),
                         name = suggested?.ifBlank { profile.name } ?: profile.name,
@@ -81,6 +84,7 @@ object BundleCodec {
                 imported = imported.size,
                 skipped = skipped,
                 failed = failed,
+                removedDirectives = removed.toList(),
             ),
         )
     }

@@ -134,7 +134,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val result = ConfigTexts.import(trimmed, suggestedName)
-            result.onSuccess { saveNew(it) }
+            result.onSuccess { saveNew(it, ConfigTexts.quickDirectiveNotice(ConfigTexts.stripQuickDirectives(trimmed).removed)) }
             result.onFailure { bannerFlow.value = it.message }
         }
     }
@@ -175,7 +175,7 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
-        bannerFlow.value = "Imported ${valid.size}, skipped ${report.skipped} already imported, failed ${report.failed + report.profiles.size - valid.size}."
+        bannerFlow.value = "Imported ${valid.size}, skipped ${report.skipped} already imported, failed ${report.failed + report.profiles.size - valid.size}." + ConfigTexts.quickDirectiveNotice(report.removedDirectives)
         if (valid.isNotEmpty()) savedFlow.tryEmit(Unit)
     }
 
@@ -227,8 +227,9 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val parsed = imported.getOrThrow()
+            val directiveNotice = ConfigTexts.quickDirectiveNotice(ConfigTexts.stripQuickDirectives(raw).removed)
             if (id == null) {
-                saveNew(parsed.copy(name = name.ifBlank { parsed.name }))
+                saveNew(parsed.copy(name = name.ifBlank { parsed.name }), directiveNotice)
             } else {
                 val existing = container.profileRepository.find(id) ?: parsed
                 if (!validate(parsed)) return@launch
@@ -241,16 +242,16 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
                     ),
                 ))) return@launch
                 val selectedSaved = tunnelActive() || saveSettings { it.copy(selectedProfileId = id) }
-                bannerFlow.value = if (selectedSaved) "Profile saved." else "Profile saved, but selection could not be saved."
+                bannerFlow.value = (if (selectedSaved) "Profile saved." else "Profile saved, but selection could not be saved.") + directiveNotice
                 savedFlow.tryEmit(Unit)
             }
         }
     }
 
-    private suspend fun saveNew(profile: VpnProfile) {
+    private suspend fun saveNew(profile: VpnProfile, directiveNotice: String = "") {
         if (!validate(profile) || !savedSuccessfully(container.profileRepository.upsert(profile))) return
         val selectedSaved = tunnelActive() || saveSettings { it.copy(selectedProfileId = profile.id) }
-        bannerFlow.value = if (selectedSaved) "Saved ${profile.name}." else "Profile saved, but selection could not be saved."
+        bannerFlow.value = (if (selectedSaved) "Saved ${profile.name}." else "Profile saved, but selection could not be saved.") + directiveNotice
         savedFlow.tryEmit(Unit)
     }
 }

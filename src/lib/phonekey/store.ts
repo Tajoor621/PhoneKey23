@@ -5,6 +5,8 @@ import {
   implemented,
   importConfig,
   importProfileBundle,
+  quickDirectiveNotice,
+  stripQuickDirectives,
   isDocumentationEndpoint,
   type Protocol,
   type VpnProfile,
@@ -101,18 +103,18 @@ export const usePhoneKey = create<PhoneKeyState>()(
         bannerTimer = window.setTimeout(() => set({ banner: null }), 4200);
       };
 
-      const checked = () => {
-        note("Config checked. Keys were not stored; a real connection requires the Android app and a working server.");
+      const checked = (notice = "") => {
+        note("Config checked. Keys were not stored; a real connection requires the Android app and a working server." + notice);
         return false;
       };
 
-      const remember = (profile: VpnProfile) => {
+      const remember = (profile: VpnProfile, notice = "") => {
         set((state) => ({
           session: emptySession(),
           profiles: [profile, ...state.profiles.filter((item) => item.id !== profile.id)],
           settings: { ...state.settings, selectedProfileId: profile.id },
         }));
-        note(`Saved ${profile.name}.`);
+        note(`Saved ${profile.name}.` + notice);
       };
 
       return {
@@ -143,8 +145,9 @@ export const usePhoneKey = create<PhoneKeyState>()(
           }
           try {
             const parsed = importConfig(trimmed, suggestedName);
-            if (!store) return checked();
-            remember(parsed);
+            const notice = quickDirectiveNotice(stripQuickDirectives(trimmed).removed);
+            if (!store) return checked(notice);
+            remember(parsed, notice);
             return true;
           } catch (error) {
             note(error instanceof Error ? error.message : "Could not import that config.");
@@ -165,9 +168,10 @@ export const usePhoneKey = create<PhoneKeyState>()(
         saveRaw: (id, name, raw, store = false) => {
           try {
             const parsed = importConfig(raw, name.trim() || null);
-            if (!store) return checked();
+            const notice = quickDirectiveNotice(stripQuickDirectives(raw).removed);
+            if (!store) return checked(notice);
             if (!id) {
-              remember({ ...parsed, name: name.trim() || parsed.name });
+              remember({ ...parsed, name: name.trim() || parsed.name }, notice);
               return true;
             }
             const existing = get().profiles.find((profile) => profile.id === id);
@@ -184,7 +188,7 @@ export const usePhoneKey = create<PhoneKeyState>()(
               profiles: state.profiles.map((profile) => (profile.id === id ? next : profile)),
               settings: { ...state.settings, selectedProfileId: id },
             }));
-            note("Profile saved.");
+            note("Profile saved." + notice);
             return true;
           } catch (error) {
             note(error instanceof Error ? error.message : "Could not save that profile.");
@@ -199,7 +203,7 @@ export const usePhoneKey = create<PhoneKeyState>()(
               .profiles.map((profile) => profile.rawConfig);
             const report = importProfileBundle(text, existing);
             if (!store) {
-              note(`Checked ${report.imported + report.skipped} config(s); failed ${report.failed}. Keys were not stored.`);
+              note(`Checked ${report.imported + report.skipped} config(s); failed ${report.failed}. Keys were not stored.` + quickDirectiveNotice(report.removedDirectives));
               return false;
             }
             if (report.profiles.length > 0) {
@@ -215,7 +219,7 @@ export const usePhoneKey = create<PhoneKeyState>()(
             const parts = [`Imported ${report.imported}`];
             if (report.skipped > 0) parts.push(`skipped ${report.skipped} already imported`);
             if (report.failed > 0) parts.push(`failed ${report.failed}`);
-            note(`${parts.join(", ")}.`);
+            note(`${parts.join(", ")}.` + quickDirectiveNotice(report.removedDirectives));
             return report.imported > 0;
           } catch (error) {
             note(error instanceof Error ? error.message : "Could not import that file.");

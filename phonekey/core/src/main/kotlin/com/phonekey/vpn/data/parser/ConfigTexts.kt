@@ -65,6 +65,28 @@ object ConfigTexts {
         values.isNotEmpty() && values.all { value -> value.split(',').all { valid(it.trim()) } }
 
 
+    private val quickDirectives = listOf("PreUp", "PostUp", "PreDown", "PostDown", "Table", "SaveConfig")
+    data class SanitizedConfig(val text: String, val removed: List<String>)
+
+    /** wg-quick desktop options are not part of the native Android config.
+     * Never store or export their executable values. Only show fixed field names. */
+    fun stripQuickDirectives(text: String): SanitizedConfig {
+        val removed = linkedSetOf<String>()
+        val lines = text.lines().filterNot { line ->
+            val active = line.substringBefore('#').trim()
+            val key = active.substringBefore('=').trim()
+            val directive = quickDirectives.firstOrNull { it.equals(key, true) }
+            if ('=' in active && directive != null) {
+                removed += directive
+                true
+            } else false
+        }
+        return SanitizedConfig(lines.joinToString("\n"), removed.toList())
+    }
+
+    fun quickDirectiveNotice(removed: List<String>): String =
+        if (removed.isEmpty()) "" else " Removed unsupported wg-quick options: ${removed.joinToString(", ")}. They are not stored or executed."
+
     fun tunnelName(profile: VpnProfile): String {
         val slug = profile.name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(8)
         val tail = profile.id.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.take(6).lowercase()
@@ -132,7 +154,7 @@ object ConfigTexts {
                 IllegalArgumentException("Xray and V2Ray are not implemented. PhoneKey only imports WireGuard configs."),
             )
         }
-        if (raw.contains("[Interface]", ignoreCase = true)) return importWireGuard(raw, suggestedName)
+        if (raw.contains("[Interface]", ignoreCase = true)) return importWireGuard(stripQuickDirectives(raw).text, suggestedName)
         if (isSstp(raw)) {
             return Result.failure(
                 IllegalArgumentException("SSTP is not implemented. PhoneKey only imports WireGuard configs."),
@@ -221,7 +243,7 @@ object ConfigTexts {
     /** Canonical local comparison; contains private keys, so never persist or log it.
      * A provider may reuse the same server public key across different client
      * configs; comparing only that key would lose legitimate profiles. */
-    fun configIdentity(configText: String): String = parseSections(configText)
+    fun configIdentity(configText: String): String = parseSections(stripQuickDirectives(configText).text)
         .joinToString("\n") { section ->
             "[${section.name.lowercase()}]\n" + section.entries.joinToString("\n") {
                 "${it.first.lowercase()}=${it.second.trim()}"

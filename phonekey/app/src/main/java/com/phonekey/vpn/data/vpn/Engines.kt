@@ -102,7 +102,7 @@ class WireGuardEngine(
                     throw IllegalStateException("VPN service did not start. Open PhoneKey and tap Connect.")
                 }
             }
-            ConfigTexts.import(profile.rawConfig).getOrThrow()
+            val parsed = ConfigTexts.import(profile.rawConfig).getOrThrow()
             val packages = options.packages.distinct()
             // Android's VPN builder ignores missing packages in some backends.
             // Never let an include-only list silently become an unrestricted VPN.
@@ -121,7 +121,7 @@ class WireGuardEngine(
                 }
             }
             val text = ConfigTexts.withHandshakeKeepalive(ConfigTexts.withApplicationFilter(
-                profile.rawConfig,
+                parsed.rawConfig,
                 packages,
                 options.includeOnly,
             ))

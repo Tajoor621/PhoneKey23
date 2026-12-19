@@ -75,3 +75,10 @@ for (const fixture of sharedFixtures) {
     else assert.throws(() => importConfig(raw), error => error instanceof Error && error.message.toLowerCase().includes(fixture.expected.toLowerCase()));
   });
 }
+
+test("G1 strips wg-quick directives without retaining shell commands", () => {
+  const raw = profile.replace("[Interface]", "[Interface]\nPreUp = echo begin\nPOSTUP = iptables -A FORWARD -i %i -j ACCEPT\nPreDown = echo end\nPostDown = iptables -D FORWARD -i %i -j ACCEPT\nTable = off\nSaveConfig = true");
+  const result = importConfig(raw);
+  assert.doesNotMatch(result.rawConfig, /(?:PreUp|PostUp|PreDown|PostDown|Table|SaveConfig)\s*=/i);
+  assert.doesNotMatch(result.rawConfig, /iptables/);
+});

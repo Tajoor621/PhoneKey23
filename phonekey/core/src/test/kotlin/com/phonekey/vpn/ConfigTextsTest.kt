@@ -29,6 +29,24 @@ class ConfigTextsTest {
     """.trimIndent()
 
     @Test
+    fun stripsWgQuickHooksFromSavedProfile() {
+        val config = valid.replace("[Interface]", """
+            [Interface]
+            PreUp = echo begin
+            POSTUP = iptables -A FORWARD -i %i -j ACCEPT
+            PreDown = echo end
+            PostDown = iptables -D FORWARD -i %i -j ACCEPT
+            Table = off
+            SaveConfig = true
+        """.trimIndent())
+        assertEquals(listOf("PreUp", "PostUp", "PreDown", "PostDown", "Table", "SaveConfig"), ConfigTexts.stripQuickDirectives(config).removed)
+        assertTrue(ConfigTexts.quickDirectiveNotice(ConfigTexts.stripQuickDirectives(config).removed).contains("PostUp"))
+        val imported = ConfigTexts.import(config).getOrThrow()
+        assertTrue(!imported.rawConfig.contains("iptables"))
+        assertTrue(!Regex("(?im)^\\s*(PreUp|PostUp|PreDown|PostDown|Table|SaveConfig)\\s*=").containsMatchIn(imported.rawConfig))
+    }
+
+    @Test
     fun parsesWireGuardConf() {
         val profile = ConfigTexts.import(valid, "Home").getOrThrow()
         assertEquals(Protocol.WIREGUARD, profile.protocol)

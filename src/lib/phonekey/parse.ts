@@ -89,6 +89,25 @@ Endpoint = 203.0.113.1:51820
 PersistentKeepalive = 25
 `;
 
+const QUICK_DIRECTIVES = ["PreUp", "PostUp", "PreDown", "PostDown", "Table", "SaveConfig"];
+export function stripQuickDirectives(text: string): { text: string; removed: string[] } {
+  const removed = new Set<string>();
+  const lines = text.split(/\r?\n/).filter(line => {
+    const active = line.split("#", 1)[0].trim();
+    const key = active.split("=", 1)[0].trim();
+    const directive = QUICK_DIRECTIVES.find(name => name.toLowerCase() === key.toLowerCase());
+    if (active.includes("=") && directive) {
+      removed.add(directive);
+      return false;
+    }
+    return true;
+  });
+  return { text: lines.join("\n"), removed: [...removed] };
+}
+export function quickDirectiveNotice(removed: string[]): string {
+  return removed.length ? ` Removed unsupported wg-quick options: ${removed.join(", ")}. They are not stored or executed.` : "";
+}
+
 const PROTOCOL_LABEL: Record<Protocol, string> = {
   WIREGUARD: "WireGuard",
   XRAY: "Xray",
@@ -184,7 +203,7 @@ export function importConfig(text: string, suggestedName?: string | null): VpnPr
   if (raw.startsWith("{")) {
     throw new Error(NOT_IMPLEMENTED);
   }
-  if (/\[Interface\]/i.test(raw)) return importWireGuard(raw, suggestedName);
+  if (/\[Interface\]/i.test(raw)) return importWireGuard(stripQuickDirectives(raw).text, suggestedName);
   if (isSstp(raw)) throw new Error(NOT_IMPLEMENTED);
   throw new Error("Unrecognized config. Paste a WireGuard .conf.");
 }
@@ -262,11 +281,12 @@ export interface BundleImportReport {
   imported: number;
   skipped: number;
   failed: number;
+  removedDirectives: string[];
 }
 
 /** Compare the complete normalized config, not a shared provider server key. */
 export function configIdentity(configText: string): string {
-  return parseSections(configText).map((section) =>
+  return parseSections(stripQuickDirectives(configText).text).map((section) =>
     `[${section.name.toLowerCase()}]\n` + section.entries.map(([key, value]) => `${key.toLowerCase()}=${value.trim()}`).join("\n"),
   ).join("\n");
 }
@@ -288,6 +308,7 @@ export function importProfileBundle(text: string, existingConfigs: Iterable<stri
     [...existingConfigs].map(configIdentity).filter((key) => key.length > 0),
   );
   const profiles: VpnProfile[] = [];
+  const removed = new Set<string>();
   let skipped = 0;
   let failed = 0;
   for (const item of root.profiles) {
@@ -309,6 +330,7 @@ export function importProfileBundle(text: string, existingConfigs: Iterable<stri
         continue;
       }
       seen.add(key);
+      stripQuickDirectives(record.rawConfig).removed.forEach(name => removed.add(name));
       profiles.push(profile);
     } catch {
       failed += 1;
@@ -317,7 +339,7 @@ export function importProfileBundle(text: string, existingConfigs: Iterable<stri
   if (profiles.length === 0 && skipped === 0) {
     throw new Error("Nothing in that file could be imported.");
   }
-  return { profiles, imported: profiles.length, skipped, failed };
+  return { profiles, imported: profiles.length, skipped, failed, removedDirectives: [...removed] };
 }
 
 function makeProfile(input: Omit<VpnProfile, "id" | "createdAt" | "updatedAt">): VpnProfile {
