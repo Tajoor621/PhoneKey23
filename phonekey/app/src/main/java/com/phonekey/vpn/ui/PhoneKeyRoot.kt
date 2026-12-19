@@ -76,6 +76,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
         val profilesLoading by vm.profilesLoading.collectAsStateWithLifecycle()
         val profileError by vm.profileError.collectAsStateWithLifecycle()
         val recoveryAvailable by vm.recoveryAvailable.collectAsStateWithLifecycle()
+        val duplicate by vm.pendingDuplicate.collectAsStateWithLifecycle()
         var confirmRecovery by remember { mutableStateOf(false) }
         val settings by vm.settings.collectAsStateWithLifecycle()
         val selected by vm.selected.collectAsStateWithLifecycle()
@@ -117,7 +118,7 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
             if (uri != null) vm.importUri(uri)
         }
         val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
-            result.contents?.let { vm.importText(it, "Scanned") }
+            result.contents?.let { vm.importQr(it) }
         }
         lateinit var launchScan: () -> Unit
         val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -298,6 +299,15 @@ fun PhoneKeyRoot(connectTick: Int = 0, vm: PhoneKeyViewModel = viewModel()) {
                     )
                 }
             }
+        }
+        duplicate?.let { match ->
+            AlertDialog(
+                onDismissRequest = { vm.resolveDuplicate(false) },
+                title = { Text("Matching profile already exists") },
+                text = { Text("This config matches ${match.existing.name}. Skip it or replace that saved profile?") },
+                confirmButton = { TextButton(onClick = { vm.resolveDuplicate(true) }) { Text("Replace") } },
+                dismissButton = { TextButton(onClick = { vm.resolveDuplicate(false) }) { Text("Skip") } },
+            )
         }
         if (confirmRecovery) {
             AlertDialog(

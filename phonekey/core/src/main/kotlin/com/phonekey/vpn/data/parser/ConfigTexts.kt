@@ -88,6 +88,15 @@ object ConfigTexts {
     fun quickDirectiveNotice(removed: List<String>): String =
         if (removed.isEmpty()) "" else " Removed unsupported wg-quick options: ${removed.joinToString(", ")}. They are not stored or executed."
 
+    fun scannedName(profile: VpnProfile, existingNames: List<String>): String {
+        val host = profile.endpoint?.substringBeforeLast(':')?.removePrefix("[")?.removeSuffix("]")?.ifBlank { null }
+            ?: "WireGuard"
+        val names = existingNames.map { it.lowercase() }.toSet()
+        var index = 1
+        while ("$host $index".lowercase() in names) index++
+        return "$host $index"
+    }
+
     fun tunnelName(profile: VpnProfile): String {
         val slug = profile.name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(8)
         val tail = profile.id.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.take(6).lowercase()

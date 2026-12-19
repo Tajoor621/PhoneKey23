@@ -29,6 +29,15 @@ class ConfigTextsTest {
     """.trimIndent()
 
     @Test
+    fun scannerNameUsesEndpointHostAndNextAvailableIndex() {
+        val profile = ConfigTexts.import(valid).getOrThrow()
+        assertEquals("wg.internal.lan 1", ConfigTexts.scannedName(profile, emptyList()))
+        assertEquals("wg.internal.lan 3", ConfigTexts.scannedName(profile, listOf("wg.internal.lan 1", "WG.INTERNAL.LAN 2")))
+        val v6 = ConfigTexts.import(valid.replace("wg.internal.lan:51820", "[fd00::1]:51820")).getOrThrow()
+        assertEquals("fd00::1 1", ConfigTexts.scannedName(v6, emptyList()))
+    }
+
+    @Test
     fun singlePeerFormSupportsListenPort() {
         val key = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { 7 })
         val fields = WireGuardFields(privateKey = key, publicKey = key, address = "10.0.0.2/32", listenPort = "0")

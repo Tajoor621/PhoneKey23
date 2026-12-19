@@ -6,6 +6,7 @@
 - G1: Strip unsupported wg-quick directives from imports and identify them in import feedback; never execute desktop hooks.
 - G3: Surface native parser section, field and reason, without raw exception text or private keys.
 - G2/G23: Validate literal IP/CIDR fields, DNS, MTU and ListenPort in both parsers using shared regression fixtures.
+- G6/G7: Name QR imports from the endpoint host and an available number; atomically detect matching imports and offer skip or replacement.
 - G8: Add optional ListenPort to the single-peer manual form and document multi-peer import.
 - G9: Request secure windows for native profile screens, QR dialogs, camera scanning and export flow.
 - G10/G14: Add confirmed unreadable-storage recovery with encrypted backups and five-copy retention; migrate readable legacy entries before backup.

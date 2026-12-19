@@ -9,6 +9,7 @@ import com.phonekey.vpn.PhoneKeyApp
 import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.data.parser.WireGuardFields
 import com.phonekey.vpn.data.vpn.WireGuardConfigErrors
+import com.phonekey.vpn.data.store.ProfileRepository
 import com.phonekey.vpn.domain.model.AppSettings
 import com.phonekey.vpn.domain.model.ProtocolPolicy
 import com.phonekey.vpn.domain.model.TunnelStatus
@@ -31,6 +32,8 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as PhoneKeyApp).container
     private val bannerFlow = MutableStateFlow<String?>(null)
     private val savedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    data class PendingDuplicate(val incoming: VpnProfile, val existing: VpnProfile, val notice: String)
+    val pendingDuplicate = MutableStateFlow<PendingDuplicate?>(null)
 
     val session = container.vpnRepository.session
     val profiles = container.profileRepository.profiles
@@ -153,6 +156,28 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun importQr(text: String) {
+        viewModelScope.launch {
+            container.profileRepository.awaitLoaded()
+            val result = ConfigTexts.import(text)
+            result.onSuccess { profile ->
+                val name = ConfigTexts.scannedName(profile, profiles.value.map { it.name })
+                saveNew(profile.copy(name = name), ConfigTexts.quickDirectiveNotice(ConfigTexts.stripQuickDirectives(text).removed))
+            }.onFailure { note(it.message ?: "Could not read QR config.") }
+        }
+    }
+
+    fun resolveDuplicate(replace: Boolean) {
+        val pending = pendingDuplicate.value ?: return
+        pendingDuplicate.value = null
+        if (!replace) {
+            note("Skipped duplicate profile.")
+            return
+        }
+        if (!canChangeActive(pending.existing.id)) return
+        viewModelScope.launch { saveNew(pending.incoming, pending.notice, pending.existing.id) }
+    }
+
     fun exportTo(uri: Uri) {
         viewModelScope.launch {
             try {
@@ -262,10 +287,18 @@ class PhoneKeyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun saveNew(profile: VpnProfile, directiveNotice: String = "") {
-        if (!validate(profile) || !savedSuccessfully(container.profileRepository.upsert(profile))) return
-        val selectedSaved = tunnelActive() || saveSettings { it.copy(selectedProfileId = profile.id) }
-        bannerFlow.value = (if (selectedSaved) "Saved ${profile.name}." else "Profile saved, but selection could not be saved.") + directiveNotice
-        savedFlow.tryEmit(Unit)
+    private suspend fun saveNew(profile: VpnProfile, directiveNotice: String = "", replaceId: String? = null) {
+        if (!validate(profile)) return
+        if (replaceId != null && !canChangeActive(replaceId)) return
+        when (val result = container.profileRepository.importProfile(profile, replaceId)) {
+            is ProfileRepository.ImportResult.Duplicate -> pendingDuplicate.value = PendingDuplicate(profile, result.existing, directiveNotice)
+            is ProfileRepository.ImportResult.Failed -> note(result.reason)
+            is ProfileRepository.ImportResult.Saved -> {
+                val saved = result.profile
+                val selectedSaved = tunnelActive() || saveSettings { it.copy(selectedProfileId = saved.id) }
+                bannerFlow.value = (if (selectedSaved) "${if (result.replaced) "Replaced" else "Saved"} ${saved.name}." else "Profile saved, but selection could not be saved.") + directiveNotice
+                savedFlow.tryEmit(Unit)
+            }
+        }
     }
 }

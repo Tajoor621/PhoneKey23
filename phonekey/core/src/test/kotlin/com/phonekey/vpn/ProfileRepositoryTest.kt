@@ -19,6 +19,27 @@ import kotlin.test.assertTrue
 
 class ProfileRepositoryTest {
     @Test
+    fun duplicateImportOffersSkipOrReplaceAndPreservesDistinctClients() = runBlocking {
+        val file = File(java.nio.file.Files.createTempDirectory("phonekey-dupes").toFile(), "profiles.json")
+        val repo = ProfileRepository(file, CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeSealer())
+        repo.awaitLoaded()
+        val original = VpnProfile(name = "Original", protocol = Protocol.WIREGUARD, rawConfig = SAMPLE)
+        val match = original.copy(id = "new-id", name = "Replacement", rawConfig = SAMPLE.replace("Address = ", "ADDRESS= "))
+        val first = repo.importProfile(original)
+        assertTrue(first is ProfileRepository.ImportResult.Saved)
+        val duplicate = repo.importProfile(match)
+        assertTrue(duplicate is ProfileRepository.ImportResult.Duplicate)
+        assertEquals(original.id, (duplicate as ProfileRepository.ImportResult.Duplicate).existing.id)
+        assertEquals("Original", repo.profiles.value.single().name)
+        val replacement = repo.importProfile(match, replaceId = original.id)
+        assertTrue(replacement is ProfileRepository.ImportResult.Saved)
+        assertEquals(original.id, repo.profiles.value.single().id)
+        assertEquals("Replacement", repo.profiles.value.single().name)
+        assertTrue(repo.importProfile(match.copy(id = "distinct", rawConfig = SAMPLE.replace("10.0.0.2", "10.0.0.3"))) is ProfileRepository.ImportResult.Saved)
+        assertEquals(2, repo.profiles.value.size)
+    }
+
+    @Test
     fun confirmedRecoveryPreservesEncryptedExactBackupAndAllowsWrites() = runBlocking {
         val dir = java.nio.file.Files.createTempDirectory("phonekey-recovery").toFile()
         val original = "broken document containing sensitive profile text: " + SAMPLE

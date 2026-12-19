@@ -1,6 +1,7 @@
 package com.phonekey.vpn.data.store
 
 import com.phonekey.vpn.domain.ProfileSource
+import com.phonekey.vpn.data.parser.ConfigTexts
 import com.phonekey.vpn.domain.model.VpnProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -62,6 +63,41 @@ class ProfileRepository(
     override suspend fun find(id: String): VpnProfile? {
         awaitLoaded()
         return _profiles.value.firstOrNull { it.id == id }
+    }
+
+    sealed interface ImportResult {
+        data class Saved(val profile: VpnProfile, val replaced: Boolean) : ImportResult
+        data class Duplicate(val existing: VpnProfile) : ImportResult
+        data class Failed(val reason: String) : ImportResult
+    }
+
+    /** Atomically check identity and save. Replacing requires the exact id the
+     * user saw; concurrent imports cannot silently replace another profile. */
+    suspend fun importProfile(profile: VpnProfile, replaceId: String? = null): ImportResult {
+        awaitLoaded()
+        return gate.withLock {
+            if (unreadableFile) return@withLock ImportResult.Failed("Profile storage is unreadable.")
+            val identity = ConfigTexts.configIdentity(profile.rawConfig)
+            val duplicate = _profiles.value.firstOrNull { ConfigTexts.configIdentity(it.rawConfig) == identity }
+            if (duplicate != null && duplicate.id != replaceId) return@withLock ImportResult.Duplicate(duplicate)
+            if (replaceId != null && duplicate == null) return@withLock ImportResult.Failed("Matching profile changed. Import again.")
+            val replacement = if (duplicate != null) profile.copy(
+                id = duplicate.id, createdAt = duplicate.createdAt, updatedAt = System.currentTimeMillis(),
+            ) else profile
+            val next = listOf(replacement) + _profiles.value.filterNot { it.id == replacement.id }
+            try {
+                writeUnlocked(next)
+                _profiles.value = next
+                if (_broken.value.isEmpty()) _error.value = null
+                ImportResult.Saved(replacement, duplicate != null)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                val reason = "Could not save encrypted profiles. The previous file was kept."
+                _error.value = reason
+                ImportResult.Failed(reason)
+            }
+        }
     }
 
     suspend fun upsert(profile: VpnProfile): Boolean = upsertAll(listOf(profile))
