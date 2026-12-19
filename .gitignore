@@ -9,3 +9,7 @@ phonekey/.gradle/
 .vercel/
 public/phonekey-source.zip
 .node_modules.lock
+
+.grok/preview.log
+.grok/favicon-preview.html
+.grok/favicon-preview.png
