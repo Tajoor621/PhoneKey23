@@ -57,3 +57,21 @@ test("rejects conflicting singleton settings and keeps distinct configurations s
   assert.equal(result.skipped, 1);
   assert.equal(importProfileBundle(bundle, [profile]).profiles[0].address, "10.0.0.3/32");
 });
+
+import { readFileSync } from "node:fs";
+const sharedFixtures = JSON.parse(readFileSync(new URL("../../../phonekey/core/src/test/resources/wireguard-fixtures.json", import.meta.url), "utf8")) as Array<{
+  id: string; interface?: string[]; peers?: string[][]; raw?: string; expected: string;
+}>;
+for (const fixture of sharedFixtures) {
+  test("shared fixture: " + fixture.id, () => {
+    const syntheticPrivate = Buffer.alloc(32, 19).toString("base64");
+    const syntheticPublic = Buffer.alloc(32, 27).toString("base64");
+    const raw = fixture.raw ?? [
+      "[Interface]", "PrivateKey = " + syntheticPrivate, ...(fixture.interface ?? ["Address = 10.0.0.2/32"]),
+      ...(fixture.peers ?? [["AllowedIPs = 0.0.0.0/0", "Endpoint = localhost:51820"]])
+        .flatMap(peer => ["[Peer]", "PublicKey = " + syntheticPublic, ...peer]),
+    ].join("\n");
+    if (fixture.expected === "valid") assert.equal(importConfig(raw).protocol, "WIREGUARD");
+    else assert.throws(() => importConfig(raw), error => error instanceof Error && error.message.toLowerCase().includes(fixture.expected.toLowerCase()));
+  });
+}

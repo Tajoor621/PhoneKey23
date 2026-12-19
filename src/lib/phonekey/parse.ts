@@ -36,6 +36,45 @@ export const EMPTY_FIELDS: WireGuardFields = {
 };
 
 export const MAX_BYTES = 1_000_000;
+const MIN_MTU = 576;
+const MAX_MTU = 65535;
+
+function ipv4(value: string): boolean {
+  const parts = value.split(".");
+  return parts.length === 4 && parts.every(part => /^(?:0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
+}
+
+// Literal-only validation, without hostname resolution.
+function ipv6(value: string): boolean {
+  if (!value.includes(":") || value.includes("%")) return false;
+  let text = value;
+  if (text.includes(".")) {
+    const last = text.lastIndexOf(":");
+    if (!ipv4(text.slice(last + 1))) return false;
+    text = text.slice(0, last) + ":0:0";
+  }
+  const sides = text.split("::");
+  if (sides.length > 2) return false;
+  const groups = sides.flatMap(part => part === "" ? [] : part.split(":"));
+  if (!groups.every(part => /^[0-9a-fA-F]{1,4}$/.test(part))) return false;
+  return sides.length === 2 ? groups.length < 8 : groups.length === 8;
+}
+function ip(value: string): boolean { return ipv4(value) || ipv6(value); }
+function unsigned(value: string, min: number, max: number): boolean {
+  return /^[0-9]+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
+}
+function cidr(value: string): boolean {
+  const parts = value.split("/");
+  if (parts.length !== 2) return false;
+  const max = ipv4(parts[0]) ? 32 : ipv6(parts[0]) ? 128 : -1;
+  return max !== -1 && unsigned(parts[1], 0, max);
+}
+function validList(values: string[], valid: (value: string) => boolean): boolean {
+  return values.length > 0 && values.every(value => value.split(",").every(item => valid(item.trim())));
+}
+function values(section: Section, key: string): string[] {
+  return section.entries.filter(([name]) => name.toLowerCase() === key.toLowerCase()).map(([, value]) => value);
+}
 
 export const EXAMPLE_WIREGUARD = `[Interface]
 # Example only. 203.0.113.1 is documentation space, not a PhoneKey server.
@@ -158,15 +197,20 @@ function importWireGuard(raw: string, suggestedName?: string | null): VpnProfile
   const iface = interfaces[0];
   if (peers.length === 0) throw new Error("WireGuard config is missing [Peer].");
   const privateKey = iface.value("PrivateKey") ?? "";
-  const address = iface.value("Address") ?? "";
+  const address = values(iface, "Address").join(", ");
   if (["PrivateKey", "MTU", "ListenPort"].some((key) => hasRepeated(iface, key))) throw new Error("Interface contains a repeated singleton setting.");
   if (!isPlausibleKey(privateKey)) throw new Error("Interface private key is missing or not a WireGuard key.");
-  if (!address.trim()) throw new Error("Interface address is missing.");
+  if (!validList(values(iface, "Address"), cidr)) throw new Error("Address must contain IPv4 or IPv6 CIDR literals.");
+  if (values(iface, "DNS").length && !validList(values(iface, "DNS"), ip)) throw new Error("DNS must contain IPv4 or IPv6 address literals.");
+  const mtu = iface.value("MTU");
+  if (mtu !== null && !unsigned(mtu, MIN_MTU, MAX_MTU)) throw new Error(`MTU must be an integer from ${MIN_MTU} to ${MAX_MTU}.`);
+  const listenPort = iface.value("ListenPort");
+  if (listenPort !== null && !unsigned(listenPort, 0, 65535)) throw new Error("ListenPort must be an integer from 0 to 65535.");
   for (const peer of peers) {
     if (["PublicKey", "PresharedKey", "Endpoint", "PersistentKeepalive"].some((key) => hasRepeated(peer, key))) throw new Error("Peer contains a repeated singleton setting.");
     const publicKey = peer.value("PublicKey") ?? "";
     if (!isPlausibleKey(publicKey)) throw new Error("Peer public key is missing or not a WireGuard key.");
-    if (!peer.value("AllowedIPs")?.trim()) throw new Error("Peer AllowedIPs is missing.");
+    if (!validList(values(peer, "AllowedIPs"), cidr)) throw new Error("AllowedIPs must contain IPv4 or IPv6 CIDR literals.");
     const endpoint = peer.value("Endpoint");
     if (endpoint && !endpointLooksValid(endpoint)) throw new Error("Endpoint should look like host:51820 or [IPv6]:51820.");
     if (endpoint && isDocumentationEndpoint(endpoint)) throw new Error(DOCS_ENDPOINT);

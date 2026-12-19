@@ -18,6 +18,52 @@ data class WireGuardFields(
 
 object ConfigTexts {
     const val MAX_BYTES = 1_000_000
+    // Explicit client-side range; server/path MTU may need a lower value.
+    const val MIN_MTU = 576
+    const val MAX_MTU = 65535
+
+    private fun ipv4(value: String): Boolean {
+        val parts = value.split('.')
+        return parts.size == 4 && parts.all {
+            it.matches(Regex("0|[1-9][0-9]{0,2}")) && (it.toIntOrNull() ?: 256) <= 255
+        }
+    }
+
+    // Literal-only IPv6 parser. Never resolve a hostname or make a DNS request.
+    private fun ipv6(value: String): Boolean {
+        if (!value.contains(':') || value.contains('%')) return false
+        var text = value
+        if (text.contains('.')) {
+            if (!ipv4(text.substringAfterLast(':'))) return false
+            text = text.substringBeforeLast(':') + ":0:0"
+        }
+        fun groups(part: String): List<String> = if (part.isEmpty()) emptyList() else part.split(':')
+        val sides = text.split("::")
+        if (sides.size > 2) return false
+        val segments = sides.flatMap(::groups)
+        if (!segments.all { it.matches(Regex("[0-9a-fA-F]{1,4}")) }) return false
+        return if (sides.size == 2) segments.size < 8 else segments.size == 8
+    }
+
+    private fun ip(value: String): Boolean = ipv4(value) || ipv6(value)
+
+    private fun unsigned(value: String, min: Int, max: Int): Boolean =
+        value.matches(Regex("[0-9]+")) && value.toIntOrNull()?.let { it in min..max } == true
+
+    private fun cidr(value: String): Boolean {
+        val parts = value.split('/')
+        if (parts.size != 2) return false
+        val max = when {
+            ipv4(parts[0]) -> 32
+            ipv6(parts[0]) -> 128
+            else -> return false
+        }
+        return unsigned(parts[1], 0, max)
+    }
+
+    private fun validList(values: List<String>, valid: (String) -> Boolean): Boolean =
+        values.isNotEmpty() && values.all { value -> value.split(',').all { valid(it.trim()) } }
+
 
     fun tunnelName(profile: VpnProfile): String {
         val slug = profile.name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(8)
@@ -195,17 +241,24 @@ object ConfigTexts {
         val peers = sections.filter { it.name.equals("Peer", ignoreCase = true) }
         if (peers.isEmpty()) return Result.failure(IllegalArgumentException("WireGuard config is missing [Peer]."))
         val privateKey = iface.value("PrivateKey").orEmpty()
-        val address = iface.value("Address").orEmpty()
+        val address = iface.values("Address").joinToString(", ")
         fun invalid(message: String) = Result.failure<VpnProfile>(IllegalArgumentException(message))
         if (iface.hasRepeated("PrivateKey") || iface.hasRepeated("MTU") || iface.hasRepeated("ListenPort"))
             return invalid("Interface contains a repeated singleton setting.")
         if (!isPlausibleKey(privateKey)) return invalid("Interface private key is missing or not a WireGuard key.")
-        if (address.isBlank()) return invalid("Interface address is missing.")
+        if (!validList(iface.values("Address"), ::cidr)) return invalid("Address must contain IPv4 or IPv6 CIDR literals.")
+        if (iface.values("DNS").isNotEmpty() && !validList(iface.values("DNS"), ::ip))
+            return invalid("DNS must contain IPv4 or IPv6 address literals.")
+        if (iface.value("MTU")?.let { !unsigned(it, MIN_MTU, MAX_MTU) } == true)
+            return invalid("MTU must be an integer from $MIN_MTU to $MAX_MTU.")
+        if (iface.value("ListenPort")?.let { !unsigned(it, 0, 65535) } == true)
+            return invalid("ListenPort must be an integer from 0 to 65535.")
         for (peer in peers) {
             if (listOf("PublicKey", "PresharedKey", "Endpoint", "PersistentKeepalive").any(peer::hasRepeated))
                 return invalid("Peer contains a repeated singleton setting.")
             if (!isPlausibleKey(peer.value("PublicKey").orEmpty())) return invalid("Peer public key is missing or not a WireGuard key.")
-            if (peer.value("AllowedIPs").isNullOrBlank()) return invalid("Peer AllowedIPs is missing.")
+            if (!validList(peer.values("AllowedIPs"), ::cidr))
+                return invalid("AllowedIPs must contain IPv4 or IPv6 CIDR literals.")
             val endpoint = peer.value("Endpoint")
             if (!endpoint.isNullOrBlank()) {
                 if (!endpointLooksValid(endpoint)) return invalid("Endpoint should look like host:51820 or [IPv6]:51820.")
@@ -260,6 +313,7 @@ object ConfigTexts {
     }
 
     private data class Section(val name: String, val entries: List<Pair<String, String>>) {
+        fun values(key: String): List<String> = entries.filter { it.first.equals(key, ignoreCase = true) }.map { it.second }
         fun hasRepeated(key: String): Boolean = entries.count { it.first.equals(key, ignoreCase = true) } > 1
         fun value(key: String): String? =
             entries.firstOrNull { it.first.equals(key, ignoreCase = true) }?.second
