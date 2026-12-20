@@ -1,15 +1,15 @@
 # PhoneKey23
 
-**Chaabi jo aapko Jorhy Apno sy.** The key that joins you with your own.
+**Connect loved ones through phone.** Chaabi jo aapko Jorhy Apno sy.
 
 PhoneKey23 is a native Android WireGuard VPN client. It is free software: no ads, no subscription, no account, and no tracking. You bring your own WireGuard server. The app does not include one.
 
-**This website does not connect a VPN.** The page at [tajoor621.github.io/PhoneKey23](https://tajoor621.github.io/PhoneKey23/) is an installable, offline-capable setup and download guide. It cannot create an Android `VpnService`, change your public IP, or protect device traffic. A tunnel starts only in the installed Android app, after you approve Android’s VPN permission and import a valid WireGuard profile.
+**This website does not connect a VPN.** The page at [tajoor621.github.io/PhoneKey23](https://tajoor621.github.io/PhoneKey23/) is an installable, offline-capable setup and download guide named **PK23 Setup**. Use the Open PhoneKey VPN or Download native Android APK action. The installed guide and native PhoneKey launcher are distinct. It cannot create an Android `VpnService`, change your public IP, or protect device traffic. A tunnel starts only in the installed Android app, after you approve Android’s VPN permission and import a valid WireGuard profile.
 
 - Android package: `com.phonekey.vpn`
 - In-app name: PhoneKey
 - Android minimum: API 24 (Android 7.0), target API 37 (Android 17)
-- Current source version: 1.2.4
+- Current source version: 1.2.5
 - Build: Kotlin, Jetpack Compose, JDK 17
 - Project page: [PhoneKey23](https://tajoor621.github.io/PhoneKey23/)
 - APK and source archive: [GitHub Releases](https://github.com/Tajoor621/PhoneKey23/releases)
@@ -38,7 +38,7 @@ Documentation hosts (`example.com`, `.invalid`, `.test`) and IPv4/IPv6 documenta
 
 The in-app kill switch is best-effort: traffic may escape during tunnel replacement. It is not reboot-safe or force-stop-safe. For a persistent block, set PhoneKey as Android **Always-on VPN** and enable **Block connections without VPN** in system VPN settings.
 
-Camera permission is requested only when the QR scanner is opened. Native windows request FLAG_SECURE; exported files remain sensitive. Settings offers optional battery-optimization instructions. Android runtime/device behavior still requires verification for the review branch.
+Camera permission is requested only when the QR scanner is opened. Native windows request FLAG_SECURE; exported files remain sensitive. Settings offers optional battery-optimization instructions. Android automated CI for 1.2.4 passed the debug build, lint, 16 KB alignment and six-API instrumentation matrix. A real server handshake, traffic flow, and production-signed release remain unverified.
 
 Technical layout, permissions, and the kill-switch limit are also written in [phonekey/README.md](phonekey/README.md).
 
@@ -103,7 +103,7 @@ The browser companion can import, edit, and export profiles. It checks a WireGua
 
 The companion does not use accounts. `src/lib/auth`, `migrations/auth`, and `server/` stay in this workspace because the preview shell requires them. PhoneKey itself stores profiles only on the device.
 
-The `/activate/` path on the project site is a handoff into `phonekey://activate` when the app is installed. The app does not register that https URL as a verified Android App Link, so Android will not claim it. The page does not connect a tunnel.
+The `/activate/` path on the project site is a handoff into `phonekey://activate` when the app is installed. The app does not register that https URL as a verified Android App Link, so Android will not claim it. The page does not connect a tunnel. Version 1.2.5 opens the normal native app directly from the custom scheme rather than showing a separate activation screen; it does not issue a connect request.
 
 ## License
 

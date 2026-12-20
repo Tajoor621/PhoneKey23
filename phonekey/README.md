@@ -1,6 +1,6 @@
 # PhoneKey23 for Android
 
-Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Source version 1.2.4. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
+Native Android WireGuard client. Package: `com.phonekey.vpn`. JDK 17, Kotlin, Jetpack Compose, `minSdk 24`, `targetSdk 37`, `compileSdk 37`. Source version 1.2.5. Android 7.0 is the oldest installable version because the WireGuard tunnel library requires API 24. Android 17 is API 37.
 
 Project page, which does not itself connect a VPN: [https://tajoor621.github.io/PhoneKey23/](https://tajoor621.github.io/PhoneKey23/). The line on the repository is **Chaabi jo aapko Jorhy Apno sy** — the key that joins you with your own.
 
@@ -65,7 +65,7 @@ CI runs core unit tests, web checks, Compose instrumented UI tests on an emulato
 
 ## Deep link
 
-The app handles `phonekey://activate` only. `https://tajoor621.github.io/PhoneKey23/activate/` is a web page that links to that scheme. It is not an Android App Link.
+The app handles `phonekey://activate` only; this opens the regular native app directly using a fresh explicit intent, without forwarding extras or requesting a connection. `https://tajoor621.github.io/PhoneKey23/activate/` is a web page that links to that scheme. It is not an Android App Link.
 
 ## Battery
 

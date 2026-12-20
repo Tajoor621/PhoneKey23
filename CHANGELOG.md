@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.5 — separate native and web installation
+
+- Replace the misleading device mock-up on the installed setup guide with real native-app handoff, APK download, private local profile checking and setup actions. Preserve the PWA identity while using the distinct launcher name PK23 Setup.
+- Open the native app directly from the exact `phonekey://activate` link; do not forward incoming intent extras or send a connect request.
+- Replace earlier artwork with a gold phone/heart/keyhole icon reflecting the bio “Connect loved ones through phone” across the Android launcher, home UI, Pages, web companion and social artwork.
+- Increment versionCode to 10 and refresh scoped offline cache v6. A live WireGuard peer is still required; no server or production signing credential is bundled.
+
 ## 1.2.4 — functional review branch
 
 - Branding: Use the supplied gold Ali Mubarik Chauffeur artwork across the native launcher/home, Pages and web companion; keep PhoneKey's app name and package identity.

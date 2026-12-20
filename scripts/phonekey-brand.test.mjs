@@ -30,3 +30,19 @@ test("launcher and web icons retain expected sizes", () => {
   assert.match(text("docs/favicon.svg"), /data:image\/png;base64,/);
   assert.equal(text("public/favicon.svg"), text("docs/favicon.svg"));
 });
+
+test("PhoneKey identity matches the loved-ones bio across current product surfaces", () => {
+  const home = text("docs/index.html");
+  const native = text("phonekey/app/src/main/java/com/phonekey/vpn/ui/home/HomeScreen.kt");
+  const companion = text("src/components/phonekey/PhoneKeyApp.tsx");
+  for (const surface of [home, native, companion]) {
+    assert.match(surface, /Connect loved ones through phone/i);
+    assert.doesNotMatch(surface, /Ali Mubarik|Chauffeur/);
+  }
+  assert.match(text("docs/activate/index.html"), /\.\.\/icons\/icon-192\.png/);
+  assert.match(home, /phonekey-logo\.webp" width="96" height="96"/);
+  assert.match(companion, /width=\{96\} height=\{96\}/);
+  assert.match(native, /Modifier\.size\(84\.dp\)/);
+  // Both PWA surfaces use the same app artwork.
+  assert.deepEqual(read("docs/apple-touch-icon.png"), read("public/__grok/icon-180.png"));
+});

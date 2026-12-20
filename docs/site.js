@@ -34,12 +34,21 @@
   }
 
   var install = document.querySelector("[data-install-guide]");
+  var label = document.querySelector("[data-installed-guide]");
+  var mode = window.matchMedia ? window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: tabbed)") : null;
+  function isInstalled() { return Boolean((mode && mode.matches) || navigator.standalone === true); }
+  function updateGuideLabel() {
+    if (label) label.hidden = !isInstalled();
+    if (install && isInstalled()) install.hidden = true;
+  }
+  updateGuideLabel();
+  if (mode && mode.addEventListener) mode.addEventListener("change", updateGuideLabel);
   if (!install) return;
   var pending = null;
   window.addEventListener("beforeinstallprompt", function (event) {
     event.preventDefault();
     pending = event;
-    install.hidden = false;
+    install.hidden = isInstalled();
   });
   install.addEventListener("click", async function () {
     if (!pending) return;

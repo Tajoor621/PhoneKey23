@@ -1,6 +1,6 @@
 // Offline setup companion: never intercept VPN traffic or cache private files.
 const PREFIX = "phonekey23-guide-";
-const CACHE = PREFIX + "v5";
+const CACHE = PREFIX + "v6";
 const ROOT = new URL(self.registration.scope);
 const TAG = "phonekey23-refresh-public-guide";
 const STATIC = [

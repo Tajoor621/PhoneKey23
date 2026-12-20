@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "PhoneKey23 \u2014 VPN Setup Guide",
-  "short_name": "PhoneKey23",
+  "name": "PhoneKey23 Setup \u2014 Android VPN Guide",
+  "short_name": "PK23 Setup",
   "description": "Install the PhoneKey23 setup guide and learn how to import a WireGuard VPN profile into the native Android app. The website itself does not connect a VPN.",
   "lang": "en",
   "start_url": "./",

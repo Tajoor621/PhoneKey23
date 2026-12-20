@@ -198,9 +198,9 @@ function HomeScreen({
 
   return (
     <div className="flex flex-1 flex-col items-center px-6 py-6">
-      <img src="/phonekey-logo.webp" width={260} height={137} alt="Ali Mubarik Chauffeur gold car and wings logo" className="mb-3 h-auto max-w-full rounded-xl" />
+      <img src="/phonekey-logo.webp" width={96} height={96} alt="PhoneKey gold phone with heart and keyhole logo" className="mb-3 h-auto max-w-full rounded-xl" />
       <h1 className="font-display text-3xl font-semibold">PhoneKey</h1>
-      <p className="mt-1 text-center text-sm text-muted">No ads. No subscription.</p>
+      <p className="mt-1 text-center text-sm text-muted">Connect loved ones through phone.</p>
       <p className="mt-8 text-sm font-semibold text-muted">{statusLabel}</p>
       <p className="font-display text-5xl leading-tight">00:00</p>
       <button

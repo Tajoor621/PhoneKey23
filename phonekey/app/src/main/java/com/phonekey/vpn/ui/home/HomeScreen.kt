@@ -72,13 +72,13 @@ fun HomeScreen(
     ) {
         Image(
             painter = painterResource(R.drawable.phonekey_logo),
-            contentDescription = "Ali Mubarik Chauffeur gold car and wings logo",
-            modifier = Modifier.width(180.dp).height(95.dp),
+            contentDescription = "PhoneKey gold phone with heart and keyhole logo",
+            modifier = Modifier.size(84.dp),
         )
         Spacer(Modifier.height(10.dp))
         Text("PhoneKey", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "No ads. No subscription.",
+            "Connect loved ones through phone.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

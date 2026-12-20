@@ -355,102 +355,6 @@ li {
   font-size: 0.98rem;
 }
 
-.device {
-  margin: 0;
-  justify-self: center;
-  width: min(100%, 22rem);
-}
-
-.phone {
-  padding: 0.7rem;
-  border-radius: 2rem;
-  background: #1a2018;
-  border: 1px solid #55614f;
-  box-shadow: var(--shadow);
-}
-
-.screen {
-  overflow: hidden;
-  border-radius: 1.45rem;
-  background: #f4f1ea;
-  color: #1a1e16;
-  min-height: 32rem;
-  padding: 1.35rem 1.1rem 1.1rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.screen .app-name {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 1.7rem;
-  font-weight: 620;
-  letter-spacing: -0.03em;
-}
-
-.screen .app-tag,
-.screen .state,
-.screen .hint,
-.screen .card span,
-.screen .card em {
-  color: #5c6456;
-}
-
-.screen .app-tag,
-.screen .state,
-.screen .hint {
-  margin: 0.15rem 0 0;
-  font-size: 0.92rem;
-}
-
-.screen .clock {
-  margin: 1.1rem 0 0;
-  font-family: var(--serif);
-  font-size: 3rem;
-  font-weight: 620;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.power {
-  width: 7.5rem;
-  height: 7.5rem;
-  margin-top: 1.3rem;
-  border-radius: 50%;
-  border: 2px solid #8c6420;
-  background: #fffcf7;
-  display: grid;
-  place-items: center;
-}
-
-.power svg {
-  width: 2.6rem;
-  height: 2.6rem;
-}
-
-.screen .card {
-  width: 100%;
-  margin-top: auto;
-  padding: 0.95rem 1rem;
-  border-radius: 1.15rem;
-  background: #fffcf7;
-  text-align: left;
-}
-
-.screen .card span,
-.screen .card em {
-  display: block;
-  font-style: normal;
-  font-size: 0.88rem;
-}
-
-.screen .card strong {
-  display: block;
-  margin: 0.15rem 0;
-  font-size: 1.05rem;
-}
-
 .caption {
   margin: 0.8rem 0 0;
   color: var(--paper-dim);
@@ -826,7 +730,6 @@ pre code {
 
   .skip,
   .site-header,
-  .device,
   .checks,
   .actions {
     display: none;
@@ -880,3 +783,34 @@ pre code {
 }
 
 .app-logo { display: block; max-width: 100%; height: auto; border-radius: 12px; margin-bottom: 1rem; }
+
+
+/* The installable guide is a utility, not the VPN connection screen. */
+.hero { padding-top: 1.7rem; }
+.hero-brand { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.hero-brand .app-logo { width: 5rem; height: 5rem; object-fit: contain; margin: 0; flex: none; }
+.hero-brand .kicker { margin-bottom: 0.25rem; }
+.hero-brand .gloss { margin: 0; }
+.guide-state { padding: 0.7rem 0.9rem; border: 1px solid var(--brass); border-radius: 0.65rem; color: var(--paper); }
+.native-actions { margin-top: 1rem; }
+.handoff-note { margin: 0.7rem 0 1rem; }
+.setup-panel { padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--ink-raise); }
+.setup-panel h2 { font-size: 1.55rem; margin: 0 0 1rem; }
+.quick-steps { margin: 0; padding-left: 1.4rem; }
+.quick-steps li { padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+.quick-steps li::marker { color: var(--brass); font-weight: 650; }
+.quick-steps a { display: block; font-weight: 650; }
+.quick-steps span { display: block; color: var(--paper-dim); font-size: 0.88rem; margin-top: 0.2rem; }
+.setup-links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.1rem 0; font-size: 0.9rem; }
+@media (max-width: 640px) {
+  .site-header .wrap { gap: 0.3rem; padding-block: 0.55rem; }
+  .site-header .nav { gap: 0.25rem 0.9rem; width: 100%; }
+  .site-header .nav a { font-size: 0.85rem; min-height: 2.25rem; }
+  .hero { padding-top: 1.1rem; }
+  .hero-grid { gap: 1.1rem; }
+  .hero-brand { margin-bottom: 0.8rem; }
+  .hero-brand .app-logo { width: 3.6rem; height: 3.6rem; }
+  .hero h1 { font-size: clamp(2rem, 8vw, 2.7rem); }
+  .native-actions { display: grid; gap: 0.55rem; }
+  .native-actions .button { width: 100%; text-align: center; }
+}

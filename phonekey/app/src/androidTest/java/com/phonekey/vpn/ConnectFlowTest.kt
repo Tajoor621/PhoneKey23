@@ -8,8 +8,11 @@ import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import android.content.Intent
 import android.net.VpnService
+import android.net.Uri
 import android.view.WindowManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,6 +43,31 @@ class ConnectFlowTest {
             scenario.onActivity { activity ->
                 assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             }
+        }
+    }
+
+    @Test
+    fun guideHandoffOpensMainActivityWithoutForwardingExtras() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("phonekey://activate"))
+                    .setClass(context, ActivateActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra("untrusted", "ignored"),
+            )
+            val opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
+            assertNotNull("Guide must open the main native activity", opened)
+            instrumentation.runOnMainSync {
+                val main = opened as MainActivity
+                assertNull(main.intent.action)
+                assertTrue(!main.intent.hasExtra("untrusted"))
+                main.finish()
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
         }
     }
 

@@ -118,3 +118,7 @@ The actual pinned WireGuard 1.0.20260102 AAR rejected each of the six wg-quick d
 | 5f1eb1e | 9588827 |
 | 5e6013d | 0f058db |
 | f8647d6 | ccd6de0 |
+
+## Follow-up: CI evidence obtained 2026-12-20
+
+The exact 1.2.4 review SHA `641d3d57bbb931adaa9e17657c5c1bcce5431da6` completed [Android run 50521769006](https://github.com/Tajoor621/PhoneKey23/actions/runs/50521769006) successfully. The job logs show core Gradle BUILD SUCCESSFUL in 1m 29s, Android unit/lint/debug/test-APK BUILD SUCCESSFUL in 2m 28s, and APK alignment "Verification successful". All six Compose emulator jobs (API 24, 26, 31, 34, 36, 37.0) concluded success; API 24 and 37.0 logs each show OK (7 tests). The web job also succeeded. The debug APK is artifact 17323795512; archive SHA-256 `0c381b961c5bd3762204e29aa8271000d76475b96b1b9339b037deb2b57d4fa6`, extracted APK SHA-256 `0424920d0dbda00b370a47553dd6a09ca96444943d0fc82cfa4b90e82faf25ca`. The release jobs were skipped on the review ref as designed. This supersedes the local-only A/B/C/D/E verification limitations **for 1.2.4**. It does not prove a real VPN handshake or production signing, and later changes need their own CI.
