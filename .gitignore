@@ -9,3 +9,5 @@ phonekey/.gradle/
 .vercel/
 public/phonekey-source.zip
 .node_modules.lock
+
+PhoneKey-LAN/

@@ -54,6 +54,30 @@ Import the exported file or QR code on your phone, select the profile, approve A
 
 The Pages web app manifest, PNG icons and service worker make the setup guide installable/offline after its first successful load. They do not turn an installed web app or PWABuilder wrapper into a device VPN. The native APK is required.
 
+## Free offline WireGuard over Wi-Fi
+
+For a private connection to your computer without internet or a provider account,
+install WireGuard and Node.js 18+ on the computer and PhoneKey on Android first.
+Use a trusted computer and a Wi-Fi network that allows devices to reach each other.
+The two tunnel addresses below must be unused.
+
+1. From the repository root, run `node scripts/offline-wireguard.mjs 192.168.1.20`
+   with **your computer's private LAN IPv4 address** in place of the example.
+   This runs offline and creates a new pair of profiles in `PhoneKey-LAN` inside
+   your home directory. It refuses to overwrite an existing folder.
+2. Import and activate `computer.conf` in WireGuard on the computer. Allow inbound
+   UDP 51820 from the local network. No router port forwarding is needed.
+3. Transfer only `phone.conf` privately by USB, import it in PhoneKey, approve
+   Android's VPN permission and connect. Keep both files private and remove
+   temporary copies after import. Never commit or share them.
+4. Check for a recent handshake and access a service listening on the computer's
+   tunnel address `10.77.23.1`. If the computer changes Wi-Fi address, update
+   the phone profile's Endpoint while keeping port 51820.
+
+Only traffic to 10.77.23.1 goes through WireGuard. Other traffic stays on its
+normal route. This setup cannot provide internet access or hide your public IP.
+For an internet VPN, use a provider profile or a configured internet gateway.
+
 ## Progressive web app features
 
 The GitHub Pages companion is installable and works offline with a scoped, versioned content cache. It supports four home-screen shortcuts; local configuration structure checking via file picker and desktop file association; custom `web+phonekey:` setup commands; a share target for known public VPN provider guide links; non-sensitive setup notes kept locally; responsive Edge sidebar, window-controls overlay and tabbed display where supported; a Windows setup widget with public guide/checker actions; a single-window launch preference; and optional/background public-guide refresh. See [the setup tools](https://tajoor621.github.io/PhoneKey23/#tools).
